@@ -77,6 +77,28 @@ public class SceneTests
     }
 
     [Fact]
+    public void The_table_keeps_the_values_its_texts_are_written_from()
+    {
+        var table = Lines.Render(600, 300, En).Table;
+        Assert.Equal([ChartValue.Of("Feb"), 1234.5, 5], table.Values[1]);
+
+        var day = new DateTime(2026, 3, 2);
+        var dates = new ChartDefinition { Marks = [Mark.LineY(new[] { (day, 1234.5678) }, r => r.day, r => r.Item2)], Y = new() { Format = "N0" } }.Render(600, 300, En).Table;
+        Assert.Equal("1,235", dates.Rows[0][1]);
+        Assert.Equal([ChartValue.Of(day), 1234.5678], dates.Values[0]);
+
+        var bubbles = new ChartDefinition { Marks = [Mark.Dot(new[] { (3.0, 1.0, 2500.0) }, p => p.Item1, p => p.Item2) with { Size = p => p.Item3, SizeLabel = "Size" }] }.Render(600, 300, En).Table;
+        Assert.Equal([3, 1, 2500], bubbles.Values[0]);
+
+        // A range has no single value: its text is the value. A missing one stays missing.
+        var ranges = new ChartDefinition { Marks = [Mark.BarY(new[] { ("a", 1.0, 4.0) }, r => r.Item1, r => r.Item3) with { From = r => r.Item2 }] }.Render(600, 300, En).Table;
+        Assert.Equal(["a", "1 – 4"], ranges.Values[0]);
+        var gap = new ChartDefinition { Marks = [Mark.BarY(new[] { ("a", "x", 1.0), ("b", "y", 2.0) }, r => r.Item1, r => r.Item3) with { ColorBy = r => r.Item2 }] }.Render(600, 300, En).Table;
+        Assert.True(gap.Values[0][2].IsNone);
+        Assert.All(gap.Rows.Zip(gap.Values), r => Assert.Equal(r.First.Count, r.Second.Count));
+    }
+
+    [Fact]
     public void Numbers_and_dates_follow_the_culture()
     {
         var fr = new ChartRenderOptions { Culture = CultureInfo.GetCultureInfo("fr-FR") };

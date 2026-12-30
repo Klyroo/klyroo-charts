@@ -112,11 +112,13 @@ public sealed record BarMark<T> : ChartMark<T>
                         Y = _across ? side + thick / 2 : end,
                         Along = center,
                         Title = along.Text(s.Category),
+                        Key = s.Category,
                         Series = s.Look.Name,
                         Label = label,
                         Value = From is not null ? $"{scale.Text(s.Low)} – {scale.Text(s.High)}"
                             : s.Share is { } share ? $"{s.Value.ToText(null, b.Culture)} ({share.ToString("P0", b.Culture)})"
                             : scale.Text(s.Value),
+                        Raw = From is null ? s.Value : $"{scale.Text(s.Low)} – {scale.Text(s.High)}",
                         Number = s.Value.Kind == ChartValueKind.Number ? s.Value.Number : null,
                         Fields = DetailOf(s.Row),
                         Color = s.Look.Color,

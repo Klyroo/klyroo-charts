@@ -104,7 +104,11 @@ public sealed record ChartLayer(ChartLayerKind Kind, string Name, bool Clip, IRe
 /// <summary>A name and its value, in a tooltip or a table.</summary>
 /// <param name="Label">The name, which can be empty.</param>
 /// <param name="Value">The value as text.</param>
-public readonly record struct ChartField(string Label, string Value);
+public readonly record struct ChartField(string Label, string Value)
+{
+    // What the value is written from, when it is not a text.
+    internal ChartValue Raw { get; init; }
+}
 
 /// <summary>One value of the data the reader can reach with the pointer or the keyboard.</summary>
 public sealed record ChartPoint
@@ -140,6 +144,9 @@ public sealed record ChartPoint
     // For an item read on both axes (a dot): the name of the axis its title is on, and the name of the item.
     internal string? Across { get; init; }
     internal string? Name { get; init; }
+    // What the title and the value are written from. None: the title is a text of its own, and the value is Number, or a text without one.
+    internal ChartValue Key { get; init; }
+    internal ChartValue Raw { get; init; }
 }
 
 /// <summary>The values that share a tooltip: a column, a row or one item.</summary>
@@ -191,7 +198,14 @@ public sealed record ChartColorLegend(string? Label, string Min, string Max, IRe
 /// <summary>The data of a chart as a table, which every renderer offers beside the drawing.</summary>
 /// <param name="Headers">The header of each column.</param>
 /// <param name="Rows">The cells of each row. The first one names the row.</param>
-public sealed record ChartTable(IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows);
+public sealed record ChartTable(IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows)
+{
+    /// <summary>
+    /// The cells of <see cref="Rows"/> before they are written: a number, a date, or the text itself when the cell has no single value (a range, a share). Use it to export
+    /// or to sort the data, where <see cref="Rows"/> holds rounded texts in the culture of the chart.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<ChartValue>> Values { get; init; } = [];
+}
 
 /// <summary>A chart laid out for a size: what to draw, in order, and what the reader can reach. It knows nothing of the renderer.</summary>
 public sealed record ChartScene

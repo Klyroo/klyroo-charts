@@ -34,7 +34,7 @@ The pointer and the arrow keys move between **groups**: every value of a column 
 
 ## Accessibility
 
-- The drawing has a generated name, or yours, and the numbers are in a table: hidden from view by default, visible or behind a button with `Table`.
+- The drawing has a generated name, or yours, and the numbers are in a table: hidden from view by default, visible or behind a button with `Table`. `ChartScene.Table` holds that table: `Rows` are the texts, and `Values` the numbers and dates they were written from, for an export.
 - Series differ by dash, symbol and texture, not by color alone.
 - The chart takes the focus once. The arrow keys, Home and End move, Escape closes the tooltip, and each move is announced.
 - A hidden series has its name struck through in the legend, and its button says it is not pressed.

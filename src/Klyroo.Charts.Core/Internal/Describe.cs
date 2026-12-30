@@ -52,11 +52,11 @@ internal static class Describe
         {
             var rows = points.GroupBy(p => p.Title).Select(g =>
             {
-                var cells = g.ToDictionary(p => p.Series ?? p.Label, p => p.Value);
-                return (IReadOnlyList<string>)[g.Key, .. names.Select(n => cells.GetValueOrDefault(n, ""))];
-            }).ToList();
+                var cells = g.ToDictionary(p => p.Series ?? p.Label, ValueOf);
+                return (IReadOnlyList<Cell>)[TitleOf(g.First()), .. names.Select(n => cells.GetValueOrDefault(n, new("", default)))];
+            });
             var value = byRow ? plan.Definition.X.Label : plan.Definition.Y.Label;
-            return new([first, .. names.Select(n => n.Length > 0 ? n : value ?? plan.Texts.Value)], rows);
+            return Of([first, .. names.Select(n => n.Length > 0 ? n : value ?? plan.Texts.Value)], rows);
         }
 
         // Otherwise one row per value, with every field it has.
@@ -65,16 +65,39 @@ internal static class Describe
         var label = points.Select(p => p.Label).FirstOrDefault(l => l.Length > 0) ?? plan.Texts.Value;
         var named = points.Exists(p => p.Name is not null);
         if (plan.Slices) fields = [];
-        return new(
+        return Of(
             [.. named ? [plan.Texts.Category] : Array.Empty<string>(), first, .. hasSeries ? [plan.Colors.Label.Length > 0 ? plan.Colors.Label : plan.Texts.Category] : Array.Empty<string>(), label, .. plan.Slices ? ["%"] : Array.Empty<string>(), .. fields.Select(f => f.Length > 0 ? f : plan.Texts.Category)],
-            points.Select(p => (IReadOnlyList<string>)
+            points.Select(p => (IReadOnlyList<Cell>)
             [
-                .. named ? [p.Name ?? ""] : Array.Empty<string>(),
-                p.Title,
-                .. hasSeries ? [p.Series ?? ""] : Array.Empty<string>(),
-                p.Value,
-                .. plan.Slices ? [p.Fields.Count > 0 ? p.Fields[0].Value : ""] : Array.Empty<string>(),
-                .. fields.Select(f => p.Fields.FirstOrDefault(own => own.Label == f).Value ?? ""),
-            ]).ToList());
+                .. named ? [new(p.Name ?? "")] : Array.Empty<Cell>(),
+                TitleOf(p),
+                .. hasSeries ? [new(p.Series ?? "")] : Array.Empty<Cell>(),
+                ValueOf(p),
+                .. plan.Slices ? [new(p.Fields.Count > 0 ? p.Fields[0].Value : "")] : Array.Empty<Cell>(),
+                .. fields.Select(f => FieldOf(p.Fields.FirstOrDefault(own => own.Label == f))),
+            ]));
+    }
+
+    // A cell as text, and what the text is written from.
+    private readonly record struct Cell(string Text, ChartValue Value)
+    {
+        public Cell(string text) : this(text, text.Length > 0 ? text : default(ChartValue))
+        {
+        }
+    }
+
+    private static Cell TitleOf(ChartPoint p) => p.Key.IsNone ? new(p.Title) : new(p.Title, p.Key);
+
+    private static Cell ValueOf(ChartPoint p) => !p.Raw.IsNone ? new(p.Value, p.Raw) : p.Number is { } number ? new(p.Value, number) : new(p.Value);
+
+    private static Cell FieldOf(ChartField field) => field.Raw.IsNone ? new(field.Value ?? "") : new(field.Value, field.Raw);
+
+    private static ChartTable Of(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<Cell>> rows)
+    {
+        var cells = rows.ToList();
+        return new(headers, cells.Select(r => (IReadOnlyList<string>)r.Select(c => c.Text).ToList()).ToList())
+        {
+            Values = cells.Select(r => (IReadOnlyList<ChartValue>)r.Select(c => c.Value).ToList()).ToList(),
+        };
     }
 }
