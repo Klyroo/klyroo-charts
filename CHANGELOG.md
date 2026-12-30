@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.
+- `ChartLegendItem.Dash`: the dash that the line of a series sets itself.
+
+### Fixed
+
+- The legend shows the dash of a line that sets its own `Dash`: a solid line had a dashed entry.
+- An area or a bar on an axis with `Zero = false` is cut at the edge of the plot. It went on below it, to the place of zero.
+- A `Symlog` scale has its ticks on zero and on powers of ten. A wide scale had only one of them on each side.
+
 ## [0.1.0-preview.4]
 
 The first release. It has the version of the other Klyroo packages, and works with Klyroo.UI 0.1.0-preview.4.

@@ -65,6 +65,35 @@ public class SceneTests
     }
 
     [Fact]
+    public void The_legend_shows_the_dash_a_line_sets_itself()
+    {
+        var scene = new ChartDefinition
+        {
+            Marks =
+            [
+                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "By slot" },
+                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Solid", Dash = [] },
+                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Own", Dash = [5, 4] },
+                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Last" },
+            ],
+        }.Render(600, 300, En);
+        var dashes = scene.Legend.Select(item => ((ChartLineNode)ChartSvg.Swatch(item)[0]).Style.Dash).ToList();
+        Assert.Null(dashes[0]);
+        Assert.Null(dashes[1]);
+        Assert.Equal([5, 4], dashes[2]);
+        Assert.NotNull(dashes[3]);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(null, false)]
+    public void A_surface_whose_zero_is_off_the_axis_is_cut_at_the_edge(bool? zero, bool cut)
+    {
+        var scene = new ChartDefinition { Marks = [Mark.AreaY(Rows.Where(r => r.Site == "A"), r => r.Month, r => r.Value + 5000)], Y = new() { Zero = zero } }.Render(600, 300, En);
+        Assert.Equal(cut, scene.Layers.Single(l => l.Kind == ChartLayerKind.Mark).Clip);
+    }
+
+    [Fact]
     public void The_table_and_the_description_name_everything()
     {
         var scene = Lines.Render(600, 300, En);

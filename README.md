@@ -5,7 +5,7 @@ Composable charts for .NET developers: describe a chart once with typed marks an
 [![CI](https://github.com/klyroo/klyroo-charts/actions/workflows/ci.yml/badge.svg)](https://github.com/klyroo/klyroo-charts/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/klyroo/klyroo-charts/blob/main/LICENSE) [![Docs](https://img.shields.io/badge/docs-charts.klyroo.xyz-3b82f6)](https://charts.klyroo.xyz/) [![Discord](https://img.shields.io/badge/discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://klyroo.xyz/discord/)
 
-**[Documentation](https://charts.klyroo.xyz/)** · [Getting started](docs/getting-started.md) · [Guides](docs/guides.md) · [Concepts](docs/concepts.md) · [Contributing](CONTRIBUTING.md) · **[Discord](https://klyroo.xyz/discord/)**
+**[Documentation](https://charts.klyroo.xyz/)** · **[Chart examples](https://charts.klyroo.xyz/examples/)** · [Getting started](docs/getting-started.md) · [Guides](docs/guides.md) · [Concepts](docs/concepts.md) · [Contributing](CONTRIBUTING.md) · **[Discord](https://klyroo.xyz/discord/)**
 
 Most chart components ask you to pick a kind of chart, then fight its options. Klyroo.Charts has no kinds: a chart is a list of **marks** (bars, lines, dots, rules, cells…) over two **scales**. Put a target line over stacked bars, a regression through a scatter plot or a forecast band behind a line by adding a mark, not by looking for an option. The architecture is inspired by [TanStack Charts](https://tanstack.com/charts/latest); the code, the renderers and the API are written for .NET.
 

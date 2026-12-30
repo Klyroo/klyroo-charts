@@ -53,6 +53,20 @@ internal static class TickMath
         return ticks.Count >= 2 ? ticks : Linear(min, max, count);
     }
 
+    /// <summary>Zero and powers of ten on both sides of it, or null when the scale holds too few of them to be read.</summary>
+    public static List<double>? Symlog(double min, double max, int count)
+    {
+        static int Decades(double end) => end >= 10 ? (int)Math.Floor(Math.Log10(end) + 1e-9) : 0;
+        int up = Decades(max), down = Decades(-min);
+        var stride = Math.Max(1, (int)Math.Ceiling((up + down) / (double)Math.Max(1, count)));
+        var ticks = new List<double>();
+        for (var e = down / stride * stride; e > 0; e -= stride) ticks.Add(-Math.Pow(10, e));
+        if (min <= 0 && max >= 0) ticks.Add(0);
+        for (var e = stride; e <= up; e += stride) ticks.Add(Math.Pow(10, e));
+        ticks.RemoveAll(v => v < min || v > max);
+        return ticks.Count >= 3 ? ticks : null;
+    }
+
     private enum Unit { Second, Minute, Hour, Day, Week, Month, Year }
 
     private static readonly (Unit Unit, int Count, double Ticks)[] TimeSteps =

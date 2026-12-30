@@ -205,7 +205,7 @@ internal sealed class ContinuousScale : PlacedScale
         var values = _kind switch
         {
             ChartScale.Log => TickMath.Log(_min, _max, count),
-            ChartScale.Symlog => Spread(TickMath.Linear(_low, _high, count).Select(w => Round(Math.Sign(w) * (Math.Exp(Math.Abs(w)) - 1)))),
+            ChartScale.Symlog => TickMath.Symlog(_min, _max, count) ?? Spread(TickMath.Linear(_low, _high, count).Select(w => Round(Math.Sign(w) * (Math.Exp(Math.Abs(w)) - 1)))),
             ChartScale.Sqrt => Spread(TickMath.Linear(_low, _high, count).Select(w => Round(Math.Sign(w) * w * w))),
             _ => TickMath.Linear(_min, _max, count),
         };

@@ -20,7 +20,13 @@ lead: >-
 
 accent: "#3b82f6"
 
+# The home page shows nine charts of the gallery and the theme picker; docs/examples.md has all of them.
+demo:
+  board: charts
+
 nav:
+  - page: examples
+    navTitle: Chart examples
   - group: Tutorial
     pages:
       - getting-started

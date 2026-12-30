@@ -83,8 +83,8 @@ internal static class ChartCompiler
         foreach (var (mark, draw) in draws)
         {
             draw(builder);
-            // Only a fixed end can leave a value out of the plot. Without one nothing is cut, so a dot on the edge stays whole.
-            layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, Fixed(definition.X) || Fixed(definition.Y), builder.Take()));
+            // Only a fixed end, or a zero that bars and areas start from and the axis leaves out, can be out of the plot. Without one nothing is cut, so a dot on the edge stays whole.
+            layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, Cuts(definition.X, plan.X) || Cuts(definition.Y, plan.Y), builder.Take()));
         }
         Axes(builder, definition, hasX, hasY, xTicks, yTicks, tilt, width, height);
         layers.Add(new(ChartLayerKind.Axis, "axes", false, builder.Take()));
@@ -115,7 +115,7 @@ internal static class ChartCompiler
         };
     }
 
-    private static bool Fixed(ChartAxis axis) => !axis.Min.IsNone || !axis.Max.IsNone;
+    private static bool Cuts(ChartAxis axis, Domain domain) => !axis.Min.IsNone || !axis.Max.IsNone || (axis.Zero == false && domain.FromZero);
 
     private static (double Left, double Top, double Right, double Bottom, IReadOnlyList<AxisTick> X, IReadOnlyList<AxisTick> Y, bool Tilt) Layout(
         ChartDefinition definition, PlacedScale x, PlacedScale y, bool hasX, bool hasY, double width, double height)

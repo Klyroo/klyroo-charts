@@ -46,6 +46,16 @@ public class ScaleTests
         Assert.Equal(2, scene.Points.Count);
     }
 
+    [Theory]
+    [InlineData(-4200, 18500, "-100 0 100 10,000")]
+    [InlineData(0, 900, "0 10 100 1,000")]
+    [InlineData(-3, 4, "-2 -0.6 0 0.6 2 3")] // Less than two decades: even steps, as before.
+    public void A_symlog_scale_has_ticks_on_powers_of_ten(double low, double high, string expected)
+    {
+        var scene = new ChartDefinition { Marks = [Mark.Dot(new[] { low, high }, v => 1, v => v)], X = new() { Visible = false }, Y = new() { Scale = ChartScale.Symlog } }.Render(600, 300, En);
+        Assert.Equal(expected, string.Join(' ', scene.Layers.Single(l => l.Kind == ChartLayerKind.Axis).Nodes.OfType<ChartTextNode>().OrderByDescending(n => n.Y).Select(n => n.Text)));
+    }
+
     [Fact]
     public void Texts_on_a_linear_scale_are_an_error_that_says_so()
     {
