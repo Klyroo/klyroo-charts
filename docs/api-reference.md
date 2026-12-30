@@ -323,6 +323,7 @@ A series in the legend.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Color` (init) | `ChartColor` | Its color. |
+| `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps the line of the series sets itself, or null when they come from `ChartLegendItem.Slot`. An empty list is a solid line. |
 | `Hidden` (init) | `bool` | Whether the series is left out of the drawing. |
 | `Name` (init) | `string` | The name of the series. |
 | `Shape` (init) | `ChartLegendShape` | What to show beside the name. |

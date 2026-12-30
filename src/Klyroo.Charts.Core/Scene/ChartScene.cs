@@ -173,7 +173,11 @@ public readonly record struct ChartTooltipRow(string Label, string Value, ChartC
 /// <param name="Slot">Its position among the series, which sets its dash, its texture and its symbol.</param>
 /// <param name="Shape">What to show beside the name.</param>
 /// <param name="Hidden">Whether the series is left out of the drawing.</param>
-public sealed record ChartLegendItem(string Name, ChartColor Color, int Slot, ChartLegendShape Shape, bool Hidden);
+public sealed record ChartLegendItem(string Name, ChartColor Color, int Slot, ChartLegendShape Shape, bool Hidden)
+{
+    /// <summary>The dashes and gaps the line of the series sets itself, or null when they come from <see cref="Slot"/>. An empty list is a solid line.</summary>
+    public IReadOnlyList<float>? Dash { get; init; }
+}
 
 /// <summary>What the legend shows beside the name of a series.</summary>
 public enum ChartLegendShape

@@ -12,7 +12,7 @@ internal sealed class ColorBook
     private readonly CultureInfo _culture;
     private readonly IReadOnlyCollection<string> _hidden;
     private readonly Dictionary<string, int> _slots = new(StringComparer.Ordinal);
-    private readonly List<(string Name, ChartColor? Own, ChartLegendShape Shape, bool Used)> _series = [];
+    private readonly List<(string Name, ChartColor? Own, ChartLegendShape Shape, bool Used, IReadOnlyList<float>? Dash)> _series = [];
     private double _min = double.PositiveInfinity, _max = double.NegativeInfinity;
 
     public ColorBook(ChartColorScale scale, CultureInfo culture, IReadOnlyCollection<string> hidden)
@@ -31,6 +31,9 @@ internal sealed class ColorBook
         var slot = Slot(name, own, shape, true);
         return new(name, ColorOf(slot), slot);
     }
+
+    /// <summary>The dash a line sets itself, for its entry in the legend.</summary>
+    public void Dash(int slot, IReadOnlyList<float> dash) => _series[slot] = _series[slot] with { Dash = _series[slot].Dash ?? dash };
 
     /// <summary>The look of a mark that names no series.</summary>
     public SeriesLook Plain(ChartColor? own) => new(null, own ?? Palette(0), 0);
@@ -71,7 +74,7 @@ internal sealed class ColorBook
     }
 
     public List<ChartLegendItem> Legend() =>
-        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name))).ToList();
+        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name)) { Dash = p.s.Dash }).ToList();
 
     private (double Min, double Max) Bounds => (_scale.Min ?? _min, _scale.Max ?? _max);
 
@@ -80,12 +83,12 @@ internal sealed class ColorBook
         if (!_slots.TryGetValue(name, out var slot))
         {
             _slots[name] = slot = _series.Count;
-            _series.Add((name, own, shape, used));
+            _series.Add((name, own, shape, used, null));
         }
         else if (used)
         {
             var known = _series[slot];
-            _series[slot] = (name, known.Own ?? own, known.Used ? known.Shape : shape, true);
+            _series[slot] = (name, known.Own ?? own, known.Used ? known.Shape : shape, true, known.Dash);
         }
         return slot;
     }

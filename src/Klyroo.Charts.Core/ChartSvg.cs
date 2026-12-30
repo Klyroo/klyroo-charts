@@ -246,7 +246,7 @@ public static class ChartSvg
         ArgumentNullException.ThrowIfNull(item);
         return item.Shape switch
         {
-            ChartLegendShape.Line => [new ChartLineNode(x, y, x + 20, y) { Style = new() { Stroke = item.Color, StrokeWidth = 2, Dash = LineMark<int>.DashOf(null, item.Slot) } }],
+            ChartLegendShape.Line => [new ChartLineNode(x, y, x + 20, y) { Style = new() { Stroke = item.Color, StrokeWidth = 2, Dash = LineMark<int>.DashOf(item.Dash, item.Slot) } }],
             ChartLegendShape.Symbol => [new ChartPathNode(ChartPath.Symbol(item.Slot, x + 10, y, 4.5)) { Style = new() { Fill = item.Color, FillOpacity = 0.35, Stroke = item.Color, StrokeWidth = 1.5 } }],
             ChartLegendShape.Tint => [new ChartRectNode(x + 2, y - 5.5, 16, 11, 2) { Style = new() { Fill = item.Color.WithStrength(0.22), Stroke = item.Color } }],
             _ => [new ChartRectNode(x + 2, y - 5.5, 16, 11, 2) { Style = new() { Fill = item.Color, Texture = item.Slot % 4, Stroke = item.Color } }],

@@ -43,6 +43,7 @@ public sealed record LineMark<T> : ChartMark<T>
         foreach (var row in Rows)
         {
             var look = LookOf(plan, row, ChartLegendShape.Line);
+            if (Dash is not null && look.Name is not null) plan.Colors.Dash(look.Slot, Dash);
             if (plan.Colors.Hidden(look.Name)) continue;
             ChartValue x = _x(row), y = _y(row);
             if (x.IsNone) continue;
