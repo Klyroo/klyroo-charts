@@ -1,0 +1,56 @@
+// The browser part of KlyPlot: node --test tests/js/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { groupAt, pointAt, sentence, fit } from '../../src/Klyroo.Charts/wwwroot/Klyroo.Charts.lib.module.js';
+
+const columns = {
+  f: 'x',
+  g: [
+    { t: 'Jan', x: 100, y: 20, r: [['A', '10', 'chart-1'], ['B', '30', 'chart-2']], p: [{ i: 0, x: 90, y: 80, h: [80, 80, 20, 40] }, { i: 1, x: 110, y: 20, h: [100, 20, 20, 100] }] },
+    { t: 'Feb', x: 200, y: 50, r: [['', '5']], p: [{ i: 2, x: 200, y: 50, c: 'chart-1' }] },
+  ],
+};
+
+test('a column is found by its x alone', () => {
+  assert.equal(groupAt(columns, 149, 500), 0);
+  assert.equal(groupAt(columns, 151, 0), 1);
+});
+
+test('the bar under the pointer wins over a nearer center', () => {
+  assert.equal(pointAt(columns.g[0], 101, 118), 1);
+  assert.equal(pointAt(columns.g[0], 81, 119), 0);
+  assert.equal(pointAt(columns.g[0], 60, 80), 0);
+});
+
+test('an item is found within reach, a shape only from inside', () => {
+  const dots = { f: 'n', g: [{ x: 10, y: 10, p: [{ i: 0, x: 10, y: 10 }] }, { x: 100, y: 10, p: [{ i: 1, x: 100, y: 10 }] }] };
+  assert.equal(groupAt(dots, 30, 10), 0);
+  assert.equal(groupAt(dots, 55, 10), -1);
+  const cells = { f: 'n', g: [{ x: 10, y: 10, p: [{ i: 0, x: 10, y: 10, h: [0, 0, 20, 20] }] }] };
+  assert.equal(groupAt(cells, 19, 19), 0);
+  assert.equal(groupAt(cells, 21, 10), -1);
+});
+
+test('a slice is found by its angle, clockwise from the top', () => {
+  const pie = {
+    f: 'n',
+    g: [
+      { x: 0, y: 0, p: [{ i: 0, x: 0, y: 0, h: [50, 50, 0, Math.PI, 10, 50] }] },
+      { x: 0, y: 0, p: [{ i: 1, x: 0, y: 0, h: [50, 50, Math.PI, 2 * Math.PI, 10, 50] }] },
+    ],
+  };
+  assert.equal(groupAt(pie, 80, 50), 0);
+  assert.equal(groupAt(pie, 20, 50), 1);
+  assert.equal(groupAt(pie, 52, 50), -1);
+});
+
+test('a group reads as one sentence', () => {
+  assert.equal(sentence(columns.g[0]), 'Jan: A 10, B 30');
+  assert.equal(sentence(columns.g[1]), 'Feb: 5');
+  assert.equal(sentence({ t: '', r: [['x', '1']] }), 'x 1');
+});
+
+test('a drawing narrower or wider than its box is centered', () => {
+  assert.deepEqual(fit({ left: 0, top: 0, width: 1000, height: 320 }, 640, 320), { scale: 1, left: 180, top: 0 });
+  assert.deepEqual(fit({ left: 10, top: 5, width: 320, height: 320 }, 640, 320), { scale: 0.5, left: 10, top: 85 });
+});

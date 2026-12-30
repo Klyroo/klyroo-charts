@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Klyroo.Charts.Core/Klyroo.Charts.Core.csproj" />
+    <Project Path="src/Klyroo.Charts/Klyroo.Charts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Klyroo.Charts.Tests/Klyroo.Charts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/HeadlessChartsExample/HeadlessChartsExample.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>Klyroo.Charts</RootNamespace>
+    <PackageId>Klyroo.Charts.Core</PackageId>
+    <PackageTags>klyroo;charts;grammar-of-graphics;data-visualization;svg;headless;nativeaot</PackageTags>
+    <Description>Klyroo Charts Core: a typed grammar of charts (marks, scales, transforms) that lays a definition out as a renderer-neutral scene or a standalone SVG file. Zero UI dependency, NativeAOT compatible.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Klyroo.Charts" />
+    <InternalsVisibleTo Include="Klyroo.Charts.Maui" />
+    <InternalsVisibleTo Include="Klyroo.Charts.Tests" />
+  </ItemGroup>
+</Project>

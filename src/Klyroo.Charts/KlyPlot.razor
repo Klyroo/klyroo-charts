@@ -1,0 +1,265 @@
+@namespace Klyroo.Charts
+@using System.Globalization
+@using Klyroo.Charts.Internal
+@inherits KlyComponentBase
+
+@*
+    A ChartDefinition drawn as SVG by .NET: no charting library and no round trip for the tooltip. The plot is an image with a generated
+    description, the same numbers are in a data table, and series differ by dash, symbol and texture as well as by color. The tooltip and
+    the arrow keys are a custom element (wwwroot/Klyroo.Charts.lib.module.js) that reads the places and texts of data-plot.
+*@
+<kly-plot class="@_slots["root"]" data-plot="@_payload" data-responsive="@(Responsive ? "" : null)" data-selectable="@(Selectable ? "" : null)"
+          @onklypick="PickHandler" @onklypick:stopPropagation="true"
+          @onklyresize="ResizeHandler" @onklyresize:stopPropagation="true" @attributes="AdditionalAttributes">
+    <div class="@_slots["plot"]" data-slot="plot" role="@(Explorable ? "group" : null)" tabindex="@(Explorable ? 0 : null)"
+         aria-label="@(Explorable ? Name : null)" aria-describedby="@(Explorable ? DescribedBy : null)">
+        <svg viewBox="0 0 @N(_scene.Width) @N(_scene.Height)" width="100%" height="@N(_scene.Height)" direction="ltr" class="@_slots["svg"]"
+             role="@(Explorable ? null : "img")" aria-label="@(Explorable ? null : Name)" aria-hidden="@(Explorable ? "true" : null)" aria-describedby="@(Explorable ? null : DescribedBy)">
+            @Drawing
+            @if (Explorable)
+            {
+                @* The custom element fills it: the line and the markers of the group in focus. *@
+                <g data-slot="focus" data-crosshair="@_slots["crosshair"]" data-marker="@_slots["marker"]"></g>
+            }
+        </svg>
+        @if (_scene.IsEmpty && _hidden.Count == 0)
+        {
+            <div class="@_slots["empty"]" data-slot="empty">
+                @if (Empty is not null)
+                {
+                    @Empty
+                }
+                else
+                {
+                    @Messages.NoData
+                }
+            </div>
+        }
+        @if (Explorable)
+        {
+            <div class="@_slots["tooltip"]" data-slot="tooltip" data-state="closed" aria-hidden="true" dir="auto"></div>
+            <div role="status" class="@_slots["status"]" data-slot="status"></div>
+            @* What the custom element copies to make a tooltip, so that its classes come from the theme. *@
+            <div hidden data-slot="tip">
+                <p class="@_slots["tooltipTitle"]"></p>
+                <p class="@_slots["tooltipRow"]">
+                    <span class="@_slots["tooltipIndicator"]"></span>
+                    <span class="@_slots["tooltipLabel"]"></span>
+                    <span class="@_slots["tooltipValue"]"></span>
+                </p>
+            </div>
+        }
+    </div>
+    @if (Explorable)
+    {
+        <span id="@(_id + "-hint")" hidden>@Messages.ChartHint@(Selectable ? " " + Messages.ChartHintSelect : "")</span>
+    }
+    @if (Description is { } description)
+    {
+        <span id="@(_id + "-description")" hidden>@description</span>
+    }
+    @if (_scene.Legend.Count > 0)
+    {
+        <ul class="@_slots["legend"]" aria-label="@Messages.ChartLegend" data-slot="legend">
+            @foreach (var item in _scene.Legend)
+            {
+                <li @key="item.Name" class="@_slots["legendItem"]">
+                    @if (LegendToggle && RendererInfo.IsInteractive)
+                    {
+                        <button type="button" class="@_slots["legendButton"]" aria-pressed="@(item.Hidden ? "false" : "true")" @onclick="() => Toggle(item.Name)">@Entry(item)</button>
+                    }
+                    else
+                    {
+                        @Entry(item)
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (_scene.ColorLegend is { } scale)
+    {
+        <div class="@_slots["scale"]" data-slot="scale">
+            @if (scale.Label is not null)
+            {
+                <span class="@_slots["scaleLabel"]">@scale.Label</span>
+            }
+            <span>@scale.Min</span>
+            <svg viewBox="0 0 @scale.Steps.Count 1" preserveAspectRatio="none" shape-rendering="crispEdges" direction="ltr" aria-hidden="true" class="@_slots["scaleSteps"]">
+                @for (var i = 0; i < scale.Steps.Count; i++)
+                {
+                    <rect x="@i" y="0" width="1" height="1" data-color="@PlotPaint.Token(scale.Steps[i])" fill="@PlotPaint.Css(scale.Steps[i])" />
+                }
+            </svg>
+            <span>@scale.Max</span>
+        </div>
+    }
+    @if (_scene.Table.Rows.Count > 0)
+    {
+        @if (Table == KlyChartTable.Toggle)
+        {
+            <details class="@_slots["details"]">
+                <summary class="@_slots["summary"]">@Messages.ChartTable</summary>
+                <div class="@_slots["tableWrapper"]">@DataTable</div>
+            </details>
+        }
+        else
+        {
+            <div class="@_slots["tableWrapper"]">@DataTable</div>
+        }
+    }
+</kly-plot>
+
+@code {
+    private static readonly Dictionary<KlyChartTable, Dictionary<string, string?>> Selections = new()
+    {
+        [KlyChartTable.Hidden] = new() { ["table"] = "hidden" },
+        [KlyChartTable.Visible] = new() { ["table"] = "visible" },
+        [KlyChartTable.Toggle] = new() { ["table"] = "toggle" },
+    };
+
+    // What the browser can ask for: narrower has no room for labels, and wider than any screen is not a chart.
+    private const int MinWidth = 160, MaxWidth = 8192;
+
+    private readonly string _id = NewId("plot");
+    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+    private SlotSet _slots = default!;
+    private ChartScene _scene = default!;
+    private string? _payload;
+    private int? _measured;
+    private (ChartDefinition Definition, double Width, double Height, CultureInfo Culture, KlyMessages Messages, int Hidden) _drawn;
+    private int _hiddenVersion;
+
+    /// <summary>The chart. Keep it in a field and replace it when the data changes: the same instance is not laid out again when the page renders for another reason.</summary>
+    [Parameter, EditorRequired] public ChartDefinition Definition { get; set; } = default!;
+
+    /// <summary>The height of the drawing in pixels, without the legend and the table.</summary>
+    [Parameter] public int Height { get; set; } = 320;
+
+    /// <summary>The width the server draws for, in pixels, before the browser reports the real one. Without scripts the drawing keeps it, and shrinks in a narrower place.</summary>
+    [Parameter] public int Width { get; set; } = 640;
+
+    /// <summary>Lays the chart out again for the width it is given, so that texts and lines keep their size (<see langword="true"/> by default). It needs an interactive render mode.</summary>
+    [Parameter] public bool Responsive { get; set; } = true;
+
+    /// <summary>Where the table with the data goes. It is always rendered; by default only a screen reader finds it.</summary>
+    [Parameter] public KlyChartTable Table { get; set; } = KlyChartTable.Hidden;
+
+    /// <summary>Lets the reader hide and show a series from the legend (<see langword="true"/> by default). It needs an interactive render mode; without it the legend is plain text.</summary>
+    [Parameter] public bool LegendToggle { get; set; } = true;
+
+    /// <summary>
+    /// Raised by a click, a tap, or Enter or Space on the group the arrow keys are on. It needs an interactive render mode. Only a chart with a handler shows a
+    /// pointer cursor and tells a screen reader that Enter selects.
+    /// </summary>
+    [Parameter] public EventCallback<ChartSelection> OnSelect { get; set; }
+
+    /// <summary>The accessible name of the chart, and the caption of its table. Without it, the generated description is the name.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>A longer description for a screen reader, in place of the generated one.</summary>
+    [Parameter] public string? AriaDescription { get; set; }
+
+    /// <summary>The culture of the numbers and the dates. Defaults to the one of the locale in effect.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+
+    /// <summary>What to show in place of a chart without data. Defaults to a short text in the locale of the page.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
+    /// <summary>Per-instance classes of the slots, see <see cref="KlyPlotUi"/>.</summary>
+    [Parameter] public KlyPlotUi? Ui { get; set; }
+
+    private bool Explorable => _payload is not null;
+    private bool Selectable => Explorable && OnSelect.HasDelegate && RendererInfo.IsInteractive;
+    private string Name => AriaLabel ?? _scene.Description;
+    // The generated description is not said twice when it is already the name.
+    private string? Description => AriaDescription ?? (AriaLabel is null || _scene.Description.Length == 0 ? null : _scene.Description);
+    private string? DescribedBy => string.Join(' ', new[] { Description is null ? null : _id + "-description", Explorable ? _id + "-hint" : null }.Where(i => i is not null)) is { Length: > 0 } ids ? ids : null;
+
+    private EventCallback<KlyPickEventArgs> PickHandler => Selectable ? EventCallback.Factory.Create<KlyPickEventArgs>(this, OnPick) : default;
+    private EventCallback<KlyResizeEventArgs> ResizeHandler => Responsive ? EventCallback.Factory.Create<KlyResizeEventArgs>(this, OnResize) : default;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Definition is null) throw new InvalidOperationException($"{nameof(KlyPlot)} needs a {nameof(Definition)}.");
+        _slots = ResolveSlots(Options.Extension<KlyrooChartsOptions>().Plot, Selections[Table], Ui, "root");
+        Draw();
+    }
+
+    private void Draw()
+    {
+        var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion);
+        if (_scene is not null && ReferenceEquals(wanted.Definition, _drawn.Definition) && wanted.Equals(_drawn)) return;
+        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = TextsOf(Messages) });
+        _payload = PlotPayload.Write(_scene);
+        _drawn = wanted;
+    }
+
+    private static ChartTexts TextsOf(KlyMessages m) => new()
+    {
+        Line = m.ChartLine,
+        Area = m.ChartArea,
+        Bar = m.ChartBar,
+        BarHorizontal = m.ChartBarHorizontal,
+        Scatter = m.ChartScatter,
+        Donut = m.ChartDonut,
+        Summary = m.ChartSummary,
+        SummaryDonut = m.ChartSummaryDonut,
+        Range = m.ChartRange,
+        Slice = m.ChartSlice,
+        References = m.ChartReferences,
+        ReferenceLine = m.ChartReferenceLine,
+        ReferenceBand = m.ChartReferenceBand,
+        Category = m.ChartIndex,
+        Value = m.ChartValue,
+    };
+
+    private void Toggle(string series)
+    {
+        if (!_hidden.Remove(series)) _hidden.Add(series);
+        _hiddenVersion++;
+        Draw();
+    }
+
+    private void OnResize(KlyResizeEventArgs args)
+    {
+        _measured = Math.Clamp(args.Width, MinWidth, MaxWidth);
+        Draw();
+    }
+
+    private Task OnPick(KlyPickEventArgs args)
+    {
+        // The numbers come from the browser, and the chart may have changed since it sent them.
+        if (args.Row < 0 || args.Row >= _scene.Groups.Count) return Task.CompletedTask;
+        var group = _scene.Groups[args.Row];
+        var point = args.Series >= 0 && args.Series < group.Points.Count ? group.Points[args.Series] : group.Points.Count == 1 ? group.Points[0] : null;
+        return OnSelect.InvokeAsync(new ChartSelection(group, point));
+    }
+
+    private RenderFragment Entry(ChartLegendItem item) => @<text><svg viewBox="0 0 20 12" direction="ltr" aria-hidden="true" class="@_slots["legendSwatch"]">@Swatch(item)</svg><span class="@_slots["legendLabel"]">@item.Name</span></text>;
+
+    // Internal components, which Razor markup cannot name. Each renders again only when what it shows changes.
+    private RenderFragment Drawing => builder =>
+    {
+        builder.OpenComponent<PlotDrawing>(0);
+        builder.AddComponentParameter(1, "Scene", _scene);
+        builder.AddComponentParameter(2, "Id", _id);
+        builder.CloseComponent();
+    };
+
+    private RenderFragment DataTable => builder =>
+    {
+        builder.OpenComponent<PlotTable>(0);
+        builder.AddComponentParameter(1, "Data", _scene.Table);
+        builder.AddComponentParameter(2, "Slots", _slots);
+        builder.AddComponentParameter(3, "Caption", Name);
+        builder.CloseComponent();
+    };
+
+    private RenderFragment Swatch(ChartLegendItem item) => builder =>
+    {
+        foreach (var node in ChartSvg.Swatch(item)) PlotDrawing.Node(builder, node, _id);
+    };
+
+    private static string N(double value) => ChartPath.Number(value);
+}
