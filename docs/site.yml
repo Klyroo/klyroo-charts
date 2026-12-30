@@ -18,7 +18,7 @@ headline: |
 lead: >-
   Describe a chart with typed marks and scales, and draw it in Blazor, in native .NET MAUI or in an SVG file. Accessible, themed and laid out in C#, with no JavaScript charting library.
 
-accent: "#0f766e"
+accent: "#3b82f6"
 
 nav:
   - group: Tutorial
@@ -29,6 +29,10 @@ nav:
       - guides
   - group: Reference
     pages:
+      - page: api-reference
+        description: Every public type and member, generated from the compiled assemblies and their XML documentation.
+        tocDepth: 4        # the table of contents lists the types, not only the packages and kinds
+        indexText: false   # the search finds the types by their headings, without the text of the page
       - platforms
       - faq
   - group: Explanation

@@ -18,7 +18,36 @@ A **definition** says what the chart means and knows nothing of pixels. It is an
 
 A mark turns rows into shapes. It has its own rows, and a typed lambda per channel (`x`, `y`, `ColorBy`, `Size`…): no property names as text, no reflection. The rows are copied, so changing your list does not change a chart on screen: give it a new definition.
 
-A lambda returns a `ChartValue`, which numbers, dates and texts convert to. A null, a `NaN` or an infinity is a missing value: a line breaks there, and nothing is drawn.
+A lambda returns a `ChartValue`, which numbers, dates and texts convert to. A null, a `NaN` or an infinity is a missing value: a line breaks there, and nothing is drawn. Its `ChartValueKind` (number, date or category) chooses the scale of an axis that does not ask for one.
+
+You create a mark with `Mark` and set its options with `with { ... }`. Each factory returns a record of its own, which inherits `ChartMark`:
+
+| Record | Created by | Draws |
+| :--- | :--- | :--- |
+| `LineMark<T>` | `Mark.LineY` | Values joined by a line, one line per series |
+| `AreaMark<T>` | `Mark.AreaY` | The surface under values, or between two values |
+| `BarMark<T>` | `Mark.BarY`, `Mark.BarX` | One bar per value |
+| `DotMark<T>` | `Mark.Dot` | One symbol per row, or a bubble with `Size` |
+| `RectMark<T>` | `Mark.RectY`, `Mark.Rect` | A rectangle between two values: a histogram, a region |
+| `CellMark<T>` | `Mark.Cell` | A cell per pair of categories, colored by a value |
+| `BoxMark<T>` | `Mark.BoxY`, `Mark.BoxX` | The spread of the values of each category |
+| `RuleMark` | `Mark.RuleY`, `Mark.RuleX`, `Mark.BandY`, `Mark.BandX` | A line at a value, or a band between two |
+| `LinkMark<T>` | `Mark.Link` | A segment per row between two places |
+| `TextMark<T>` | `Mark.Text` | A text per row |
+| `PieMark<T>` | `Mark.Pie` | Slices of a disc or of a ring |
+| `RadarMark<T>` | `Mark.Radar` | An outline per series around a center |
+| `TreemapMark<T>` | `Mark.Treemap` | Tiles whose area is their value |
+| `SankeyMark<T>` | `Mark.Sankey` | Ribbons whose width is their value |
+| `CustomMark` | `Mark.Custom` | Shapes of your own |
+
+## Transforms
+
+A transform is a function of `ChartTransform` that turns your rows into the rows of a mark. Most keep your rows or return places (`ChartXY`), and four have a result of their own:
+
+- `Bin` returns a `ChartBin<T>` per interval: `From`, `To`, and the rows in it.
+- `LinearRegression` returns a `ChartRegression`: the slope, the intercept, how much of the variation the line accounts for, and the two ends of the line for `Mark.LineY`.
+- `Waterfall` returns a `ChartWaterfallStep` per step, with the running total before and after it. Its `ChartWaterfallKind` says whether it adds, takes away or is the total: color the bars by it.
+- `Fold` returns a `ChartFold<T>` per row and per measure, for a chart with one series per property of a row.
 
 ## Scales
 
@@ -27,6 +56,18 @@ All the marks of a chart share two axes and one set of colors. Each mark says wh
 An axis has one scale. There is no second y axis: two scales side by side suggest a relation that depends only on how they were stretched. Use two charts, or normalize the values.
 
 Text widths are estimated, slightly wide, because the server has no font. Labels that would overlap are tilted, thinned out or shortened.
+
+`Margin` of a definition is a `ChartMargin`: set a side to line several charts up, and leave the others to be measured. `Color` is a `ChartColorScale`: it gives colors to the series, or along a range of numbers.
+
+## Inside a scene
+
+You read a scene in a test, in an export, or in a renderer of your own. `Render` takes a size and, when they matter, `ChartRenderOptions`: the culture, the words the chart writes and the series to leave out.
+
+- `Layers`: each `ChartLayer` holds shapes drawn together, and its `ChartLayerKind` says whether they are the grid, a mark or an axis. A shape is a `ChartNode`: a text, or a `ChartShapeNode` with a style. An outline is a `ChartPath`, made of `ChartPathStep` values whose `ChartPathVerb` is a move, a line, a curve or a close.
+- `Groups`: each `ChartFocusGroup` is a tooltip, with a `ChartTooltipRow` per line and its text as one sentence. Its `ChartPoint` values have the place, the color and the row of your data, and a `ChartField` for each other thing the tooltip says.
+- `Legend`: a `ChartLegendItem` per series, whose `ChartLegendShape` is a line, a filled square, a symbol or a tint. A chart colored by numbers has a `ChartColorLegend` in `ColorLegend` instead.
+- `Table`: a `ChartTable`. `Rows` are the texts, and `Values` the numbers and dates they were written from, for an export.
+- `Description`: what the chart shows, in a sentence.
 
 ## Focus
 

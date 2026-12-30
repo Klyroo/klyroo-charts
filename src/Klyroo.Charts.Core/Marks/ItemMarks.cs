@@ -53,8 +53,8 @@ public sealed record DotMark<T> : ChartMark<T>
                 if (Focusable)
                 {
                     var fields = new List<ChartField>();
-                    if (Size is not null && double.IsFinite(r.Size)) fields.Add(new(SizeLabel ?? "", ChartValue.Of(r.Size).ToText(null, b.Culture)));
-                    if (r.Number is { } value && double.IsFinite(value)) fields.Add(new(b.Colors.Label, b.Colors.Text(value)));
+                    if (Size is not null && double.IsFinite(r.Size)) fields.Add(new(SizeLabel ?? "", ChartValue.Of(r.Size).ToText(null, b.Culture)) { Raw = r.Size });
+                    if (r.Number is { } value && double.IsFinite(value)) fields.Add(new(b.Colors.Label, b.Colors.Text(value)) { Raw = value });
                     point = b.Point(new ChartPoint
                     {
                         X = x,
@@ -63,6 +63,8 @@ public sealed record DotMark<T> : ChartMark<T>
                         Name = Detail?.Invoke(r.Row),
                         Title = b.X.Text(r.X),
                         Series = r.Look.Name,
+                        Key = r.X,
+                        Raw = r.Y,
                         Label = b.Y.Axis.Label ?? "y",
                         Value = b.Y.Text(r.Y),
                         Number = r.Y.Kind == ChartValueKind.Number ? r.Y.Number : null,
@@ -134,6 +136,7 @@ public sealed record RectMark<T> : ChartMark<T>
                         Series = r.Look.Name,
                         Label = r.Number is null ? b.Y.Axis.Label ?? "" : b.Colors.Label,
                         Value = r.Number is { } value ? b.Colors.Text(value) : _y1 is null ? b.Y.Text(r.Y2) : $"{b.Y.Text(r.Y1)} – {b.Y.Text(r.Y2)}",
+                        Raw = r.Number is { } own ? own : _y1 is null ? r.Y2 : $"{b.Y.Text(r.Y1)} – {b.Y.Text(r.Y2)}",
                         Number = r.Number ?? r.Y2.Number,
                         Fields = DetailOf(r.Row),
                         Color = color,
@@ -205,6 +208,7 @@ public sealed record CellMark<T> : ChartMark<T>
                         X = x,
                         Y = y,
                         Title = b.X.Text(r.X),
+                        Key = r.X,
                         Series = b.Y.Text(r.Y),
                         Label = b.Colors.Label,
                         Value = text,
@@ -270,6 +274,7 @@ public sealed record BoxMark<T> : ChartMark<T>
                 double low = sorted.First(v => v >= q1 - reach), high = sorted.Last(v => v <= q3 + reach);
                 if (along.At(category) is not { } center || scale.At(q1) is not { } a || scale.At(q2) is not { } m || scale.At(q3) is not { } z || scale.At(low) is not { } l || scale.At(high) is not { } h) continue;
                 string Text(double v) => scale.Text(v);
+                ChartField Of(string name, double v) => new(name, Text(v)) { Raw = v };
                 var point = -1;
                 var (x, y, w, t) = _across ? (Math.Min(a, z), center - half, Math.Abs(z - a), half * 2) : (center - half, Math.Min(a, z), half * 2, Math.Abs(z - a));
                 if (Focusable)
@@ -279,11 +284,12 @@ public sealed record BoxMark<T> : ChartMark<T>
                         X = _across ? m : center,
                         Y = _across ? center : m,
                         Title = along.Text(category),
+                        Key = category,
                         Series = look.Name,
                         Label = label,
                         Value = Text(q2),
                         Number = q2,
-                        Fields = [new("min", Text(sorted[0])), new("Q1", Text(q1)), new("Q3", Text(q3)), new("max", Text(sorted[^1])), new("n", sorted.Length.ToString("N0", b.Culture))],
+                        Fields = [Of("min", sorted[0]), Of("Q1", q1), Of("Q3", q3), Of("max", sorted[^1]), new("n", sorted.Length.ToString("N0", b.Culture)) { Raw = sorted.Length }],
                         Color = look.Color,
                         Datum = category,
                         Hit = _across ? HitArea.Rect(Math.Min(l, h), y, Math.Abs(h - l), t) : HitArea.Rect(x, Math.Min(l, h), w, Math.Abs(h - l)),

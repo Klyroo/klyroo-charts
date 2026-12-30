@@ -88,7 +88,7 @@ public class KlyPlot : VerticalStackLayout
     {
         var texts = Texts ?? new();
         _canvas.HeightRequest = PlotHeight;
-        _canvas.Set(Definition ?? new(), new() { Culture = Culture ?? CultureInfo.CurrentCulture, HiddenSeries = [.. _hidden], Texts = texts });
+        _canvas.Set(Definition ?? new(), new() { Culture = Culture ?? CultureInfo.CurrentCulture, HiddenSeries = _hidden.ToArray(), Texts = texts });
         // The legend, the table and the description do not depend on the width, which is not known before the first layout.
         var scene = _canvas.SceneFor(_canvas.Width > 0 ? _canvas.Width : 360, Math.Max(1, PlotHeight));
         SemanticProperties.SetDescription(_canvas, AccessibleName is { Length: > 0 } name ? $"{name}. {scene.Description}" : scene.Description);

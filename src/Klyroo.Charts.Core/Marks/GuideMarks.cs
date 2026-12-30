@@ -113,6 +113,7 @@ public sealed record LinkMark<T> : ChartMark<T>
                         Y = (y1 + y2) / 2,
                         Title = r.X1 == r.X2 ? b.X.Text(r.X1) : $"{b.X.Text(r.X1)} – {b.X.Text(r.X2)}",
                         Series = r.Look.Name,
+                        Key = r.X1 == r.X2 ? r.X1 : default,
                         Label = b.Y.Axis.Label ?? "",
                         Value = $"{b.Y.Text(r.Y1)} – {b.Y.Text(r.Y2)}",
                         Fields = DetailOf(r.Row),

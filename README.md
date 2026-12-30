@@ -3,7 +3,7 @@
 Composable charts for .NET developers: describe a chart once with typed marks and scales, and draw it in Blazor, in native .NET MAUI or in an SVG file.
 
 [![CI](https://github.com/klyroo/klyroo-charts/actions/workflows/ci.yml/badge.svg)](https://github.com/klyroo/klyroo-charts/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/klyroo/klyroo-charts/blob/main/LICENSE) [![Docs](https://img.shields.io/badge/docs-charts.klyroo.xyz-0f766e)](https://charts.klyroo.xyz/) [![Discord](https://img.shields.io/badge/discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://klyroo.xyz/discord/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/klyroo/klyroo-charts/blob/main/LICENSE) [![Docs](https://img.shields.io/badge/docs-charts.klyroo.xyz-3b82f6)](https://charts.klyroo.xyz/) [![Discord](https://img.shields.io/badge/discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://klyroo.xyz/discord/)
 
 **[Documentation](https://charts.klyroo.xyz/)** · [Getting started](docs/getting-started.md) · [Guides](docs/guides.md) · [Concepts](docs/concepts.md) · [Contributing](CONTRIBUTING.md) · **[Discord](https://klyroo.xyz/discord/)**
 

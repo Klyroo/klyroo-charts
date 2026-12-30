@@ -174,7 +174,7 @@ The order is the paint order: the band is behind the line, and the target over i
 
 ### Draw something of your own
 
-`Mark.Custom` gives you the place of the chart and its scales, and takes lines, rectangles, paths and texts that every renderer draws. Name the values it needs in `XValues` and `YValues` so that the axes make room for them:
+`Mark.Custom` gives you the place of the chart and its scales, and takes lines, rectangles, paths and texts that every renderer draws. The `ChartFrame` it receives has the sides of the plot, `X` and `Y` to place a value (null when the axis has no place for it) and the width of a band. Name the values it needs in `XValues` and `YValues` so that the axes make room for them:
 
 ```csharp
 var note = Mark.Custom(frame =>
@@ -182,6 +182,8 @@ var note = Mark.Custom(frame =>
     new ChartTextNode("Release", frame.X(3) ?? frame.Left, frame.Top + 10) { Strong = true, Color = ChartColor.Text },
 ]) with { XValues = [3] };
 ```
+
+Return a `ChartLineNode`, a `ChartRectNode`, a `ChartTextNode` (a `ChartAnchor` says which end of the text is at the position) or a `ChartPathNode`. The last one takes a `ChartPath`, an outline you write with `MoveTo`, `LineTo`, `CurveTo`, `Arc` and `Close`. All but the text are painted by a `ChartStyle`: fill, stroke, dash and texture.
 
 ## Axes and colors
 
@@ -221,7 +223,7 @@ Color = new() { Domain = ["Europe", "Asia"], Palette = ["chart-2", "warning"] }
 
 ### Restyle the component
 
-Every part of `KlyPlot` is a slot. Change it for the app in `AddKlyrooCharts`, or for one chart with `Ui`:
+Every part of `KlyPlot` is a slot. Change it for the app in `AddKlyrooCharts`, whose `KlyrooChartsOptions` hold the classes in `Plot`, or for one chart with `Ui`, a `KlyPlotUi` with a property per slot:
 
 ```csharp
 builder.Services.AddKlyrooCharts(options => options.Plot.Slot("legend", "justify-start"));

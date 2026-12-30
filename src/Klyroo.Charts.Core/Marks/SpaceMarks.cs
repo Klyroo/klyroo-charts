@@ -242,7 +242,7 @@ public sealed record TreemapMark<T> : ChartMark<T>
                     if (Focusable)
                     {
                         List<ChartField> fields = [];
-                        if (r.Number is { } own && double.IsFinite(own)) fields.Add(new(b.Colors.Label, b.Colors.Text(own)));
+                        if (r.Number is { } own && double.IsFinite(own)) fields.Add(new(b.Colors.Label, b.Colors.Text(own)) { Raw = own });
                         fields.AddRange(DetailOf(r.Row));
                         point = b.Point(new ChartPoint { X = x + w / 2, Y = y + h / 2, Title = r.Name, Series = r.Look.Name, Label = b.Y.Axis.Label ?? "", Value = value, Number = r.Value, Fields = fields, Color = r.Look.Color, Datum = r.Row, Hit = HitArea.Rect(x, y, w, h) });
                     }
