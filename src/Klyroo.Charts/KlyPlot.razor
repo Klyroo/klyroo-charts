@@ -1,4 +1,5 @@
 @namespace Klyroo.Charts
+@using System.Diagnostics.CodeAnalysis
 @using System.Globalization
 @using Klyroo.Charts.Internal
 @inherits KlyComponentBase
@@ -243,6 +244,9 @@
     private string? Description => AriaDescription ?? (AriaLabel is null || _scene.Description.Length == 0 ? null : _scene.Description);
     private string? DescribedBy => string.Join(' ', new[] { Description is null ? null : _id + "-description", Explorable ? _id + "-hint" : null }.Where(i => i is not null)) is { Length: > 0 } ids ? ids : null;
 
+    // The browser event is read from JSON: a trimmed app has to keep the constructor and the properties, which no code calls.
+    private const DynamicallyAccessedMemberTypes EventMembers = DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties;
+
     private EventCallback<KlyPickEventArgs> PickHandler => Selectable ? EventCallback.Factory.Create<KlyPickEventArgs>(this, OnPick) : default;
     private EventCallback<KlyViewEventArgs> ViewHandler => Zooms ? EventCallback.Factory.Create<KlyViewEventArgs>(this, OnView) : default;
     private EventCallback<KlyBrushEventArgs> BrushHandler => Brushes ? EventCallback.Factory.Create<KlyBrushEventArgs>(this, OnBrush) : default;
@@ -291,6 +295,7 @@
         SummaryDonut = m.ChartSummaryDonut,
         Range = m.ChartRange,
         Slice = m.ChartSlice,
+        SizeOf = m.ChartSizeOf,
         References = m.ChartReferences,
         ReferenceLine = m.ChartReferenceLine,
         ReferenceBand = m.ChartReferenceBand,
@@ -305,12 +310,14 @@
         Draw();
     }
 
+    [DynamicDependency(EventMembers, typeof(KlyResizeEventArgs))]
     private void OnResize(KlyResizeEventArgs args)
     {
         _measured = Math.Clamp(args.Width, MinWidth, MaxWidth);
         Draw();
     }
 
+    [DynamicDependency(EventMembers, typeof(KlyViewEventArgs))]
     private Task OnView(KlyViewEventArgs args)
     {
         _handled = args.Request;
@@ -328,6 +335,7 @@
         return changed ? ViewportChanged.InvokeAsync(view) : Task.CompletedTask;
     }
 
+    [DynamicDependency(EventMembers, typeof(KlyBrushEventArgs))]
     private Task OnBrush(KlyBrushEventArgs args)
     {
         _handled = args.Request;
@@ -343,6 +351,7 @@
     private RenderFragment Control(string icon, string name, bool enabled, Func<ChartViewport?> next) =>
         @<button type="button" class="@_slots["control"]" aria-label="@name" title="@name" aria-disabled="@(enabled && RendererInfo.IsInteractive ? null : "true")" @onclick="() => enabled ? Show(next(), true) : Task.CompletedTask"><KlyIcon Name="@icon" Class="@_slots["controlIcon"]" /></button>;
 
+    [DynamicDependency(EventMembers, typeof(KlyPickEventArgs))]
     private Task OnPick(KlyPickEventArgs args)
     {
         // The numbers come from the browser, and the chart may have changed since it sent them.

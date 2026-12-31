@@ -295,6 +295,8 @@ public sealed record ChartTexts
     public string Range { get; init; } = "{0} ({1} to {2})";
     /// <summary>One slice. {0} name, {1} value, {2} share.</summary>
     public string Slice { get; init; } = "{0} {1} ({2})";
+    /// <summary>The size of a bubble, for a mark without <c>SizeLabel</c>. {0} the series, or the label of the vertical axis.</summary>
+    public string SizeOf { get; init; } = "Size of {0}";
     /// <summary>The rules of the chart. {0} the rules, each in <see cref="ReferenceLine"/> or <see cref="ReferenceBand"/>.</summary>
     public string References { get; init; } = "Reference lines: {0}.";
     /// <summary>One line. {0} its label, {1} its value.</summary>

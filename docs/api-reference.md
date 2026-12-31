@@ -762,6 +762,7 @@ The words a chart writes by itself, in English by default. `KlyPlot` of Klyroo.C
 | `Showing` (init) | `string` | What a zoom leaves on screen. {0} the ranges, each in `ChartTexts.RangeOf`. |
 | `ShowingAll` (init) | `string` | What a screen reader hears when the zoom is reset. |
 | `ShowSeries` (init) | `string` | What a tap on a series of the legend does while the series is hidden, for a screen reader. |
+| `SizeOf` (init) | `string` | The size of a bubble, for a mark without `SizeLabel`. {0} the series, or the label of the vertical axis. |
 | `Slice` (init) | `string` | One slice. {0} name, {1} value, {2} share. |
 | `Summary` (init) | `string` | The description. {0} kind, {1} number of points, {2} first, {3} last, {4} the series, each in `ChartTexts.Range`. |
 | `SummaryDonut` (init) | `string` | The description of a pie. {0} kind, {1} the slices, each in `ChartTexts.Slice`. |

@@ -48,6 +48,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The summary, the table and the arrow keys of a bubble chart follow the order of the rows. They followed the sizes, because the largest bubble is drawn first.
+- The size of a bubble without a `SizeLabel`, and so of every `KlyChart` scatter with a `Size`, is named "Size of Sedans" in the tooltip, the table and for a screen reader. It was a number alone. `ChartTexts.SizeOf` changes the words.
+- In a published WebAssembly app, a chart follows the size of its container again, and a click, a zoom and a selection reach the app: trimming removed the arguments of these events.
 - `KlyPlotUi.Halo` reaches the ring around a value. It had no effect.
 - The legend shows the dash of a line that sets its own `Dash`: a solid line had a dashed entry.
 - An area or a bar on an axis with `Zero = false` is cut at the edge of the plot. It went on below it, to the place of zero.

@@ -40,13 +40,12 @@ public sealed record DotMark<T> : ChartMark<T>
             rows.Add((x, y, Size?.Invoke(row).Number ?? double.NaN, look, number, row));
         }
         var largest = rows.Select(r => r.Size).Where(double.IsFinite).DefaultIfEmpty(0).Max();
-        // The largest first, so that a small bubble is never under a large one.
-        if (Size is not null) rows = rows.OrderByDescending(r => double.IsFinite(r.Size) ? r.Size : 0).ToList();
         return b =>
         {
             // A bubble lets the ones under it show; a dot has a ring in the color of the page, unless it is too small for one. A shade of a scale can be as light as the page, so it has an outline.
             var outline = rows.Exists(r => r.Number is not null);
             var style = Size is not null ? new ChartStyle { FillOpacity = 0.5, StrokeWidth = 1.5 } : new ChartStyle { Stroke = Radius < 4 ? (ChartColor?)null : ChartColor.Background };
+            var drawn = new List<(double Size, ChartPathNode Node)>(rows.Count);
             foreach (var r in rows)
             {
                 if (b.X.At(r.X) is not { } x || b.Y.At(r.Y) is not { } y) continue;
@@ -57,7 +56,7 @@ public sealed record DotMark<T> : ChartMark<T>
                 if (Focusable)
                 {
                     var fields = new List<ChartField>();
-                    if (Size is not null && double.IsFinite(r.Size)) fields.Add(new(SizeLabel ?? "", ChartValue.Of(r.Size).ToText(null, b.Culture)) { Raw = r.Size });
+                    if (Size is not null && double.IsFinite(r.Size)) fields.Add(new(SizeLabel ?? string.Format(b.Culture, plan.Texts.SizeOf, r.Look.Name ?? b.Y.Axis.Label ?? plan.Texts.Value), ChartValue.Of(r.Size).ToText(null, b.Culture)) { Raw = r.Size });
                     if (r.Number is { } value && double.IsFinite(value)) fields.Add(new(b.Colors.Label, b.Colors.Text(value)) { Raw = value });
                     point = b.Point(new ChartPoint
                     {
@@ -78,8 +77,10 @@ public sealed record DotMark<T> : ChartMark<T>
                         Marker = true,
                     });
                 }
-                b.Add(new ChartPathNode(ChartPath.Symbol(r.Look.Name is null ? 0 : Size is null ? r.Look.Slot : r.Look.Mark, x, y, radius)) { Point = point, Style = style with { Fill = color } });
+                drawn.Add((double.IsFinite(r.Size) ? r.Size : 0, new ChartPathNode(ChartPath.Symbol(r.Look.Name is null ? 0 : Size is null ? r.Look.Slot : r.Look.Mark, x, y, radius)) { Point = point, Style = style with { Fill = color } }));
             }
+            // The largest bubble first, so that a small one is never under it. The points keep the order of the rows, which is the one the summary and the table read.
+            foreach (var (_, node) in drawn.OrderByDescending(d => d.Size)) b.Add(node);
         };
     }
 }
