@@ -154,7 +154,7 @@ public class KlyPlotTests : BunitContext
     [Fact]
     public void Every_slot_can_be_overridden()
     {
-        var overrides = (ISlotOverrides)new KlyPlotUi { Root = "x-root", Svg = "x-svg", ScaleSteps = "x-steps" };
+        var overrides = (IKlySlotOverrides)new KlyPlotUi { Root = "x-root", Svg = "x-svg", ScaleSteps = "x-steps" };
         foreach (var slot in new KlyrooChartsOptions().Plot.Slots.Keys.Where(s => s != "status"))
         {
             Assert.NotNull(typeof(KlyPlotUi).GetProperty(char.ToUpperInvariant(slot[0]) + slot[1..]));

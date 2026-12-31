@@ -133,7 +133,7 @@ public class KlyPlot : VerticalStackLayout
         if (!_table.IsVisible) return;
         if (Table == KlyChartTable.Toggle)
         {
-            var button = new KlyButton { Text = texts.Table, Variant = ButtonVariant.Ghost, Color = KlyColor.Neutral, Size = KlySize.Sm, HorizontalOptions = LayoutOptions.Start };
+            var button = new KlyButton { Text = texts.Table, Variant = KlyButtonVariant.Ghost, Color = KlyColor.Neutral, Size = KlySize.Sm, HorizontalOptions = LayoutOptions.Start };
             button.Clicked += (_, _) =>
             {
                 _open = !_open;

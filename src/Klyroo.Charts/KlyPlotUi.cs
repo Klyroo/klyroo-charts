@@ -3,7 +3,7 @@ using Klyroo.UI.Theming;
 namespace Klyroo.Charts;
 
 /// <summary>Per-instance classes of the slots of <see cref="KlyPlot"/>, merged after the theme and the app configuration.</summary>
-public sealed record KlyPlotUi : ISlotOverrides
+public sealed record KlyPlotUi : IKlySlotOverrides
 {
     /// <summary>Classes merged into the <c>root</c> slot.</summary>
     public string? Root { get; init; }
@@ -64,7 +64,7 @@ public sealed record KlyPlotUi : ISlotOverrides
     /// <summary>Classes merged into the <c>td</c> slot.</summary>
     public string? Td { get; init; }
 
-    string? ISlotOverrides.For(string slot) => slot switch
+    string? IKlySlotOverrides.For(string slot) => slot switch
     {
         "root" => Root,
         "plot" => Plot,

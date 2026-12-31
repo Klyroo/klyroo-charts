@@ -27,7 +27,7 @@ var chart = new ChartDefinition
 
 ## KlyChart or KlyPlot?
 
-[Klyroo.UI](https://github.com/klyroo/klyroo-ui) already has `KlyChart`, and it stays the shortest way to one line, area, bar, donut, funnel or scatter chart over a list. Use `KlyPlot` when you need several kinds of marks in one chart, a kind `KlyChart` does not draw (heatmap, histogram, box plot, candlesticks, waterfall, radar, treemap, sankey), another scale (log, square root, symlog), colors along a range of numbers, or the chart as an SVG file. Both follow the same theme and sit side by side.
+Both components live in `Klyroo.Charts`. Use `KlyChart` to map a list of rows to a preset. It builds a `ChartDefinition` and passes it to `KlyPlot`. Use `KlyPlot` directly to combine marks, customize scales or share a definition with a native view or an SVG export.
 
 ## Features
 

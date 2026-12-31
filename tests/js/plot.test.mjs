@@ -54,3 +54,18 @@ test('a drawing narrower or wider than its box is centered', () => {
   assert.deepEqual(fit({ left: 0, top: 0, width: 1000, height: 320 }, 640, 320), { scale: 1, left: 180, top: 0 });
   assert.deepEqual(fit({ left: 10, top: 5, width: 320, height: 320 }, 640, 320), { scale: 0.5, left: 10, top: 85 });
 });
+
+test('both Blazor startup hooks share one set of plot event registrations', async () => {
+  const { afterStarted, afterWebStarted } = await import('../../src/Klyroo.Charts/wwwroot/Klyroo.Charts.lib.module.js');
+  const handlers = new Map();
+  const blazor = { registerCustomEventType(name, handler) {
+    assert.equal(handlers.has(name), false);
+    handlers.set(name, handler);
+  } };
+  afterStarted(blazor);
+  afterWebStarted(blazor);
+  assert.equal(handlers.get('klypick').browserEventName, 'kly-pick');
+  assert.deepEqual(handlers.get('klypick').createEventArgs({ detail: { row: 3, series: 2 } }), { row: 3, series: 2 });
+  assert.equal(handlers.get('klyresize').browserEventName, 'kly-resize');
+  assert.deepEqual(handlers.get('klyresize').createEventArgs({ detail: { width: 720 } }), { width: 720 });
+});

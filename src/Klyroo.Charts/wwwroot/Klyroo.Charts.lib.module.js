@@ -379,3 +379,18 @@ class KlyPlotElement extends (globalThis.HTMLElement ?? class {}) {
 }
 
 if (globalThis.customElements && !customElements.get('kly-plot')) customElements.define('kly-plot', KlyPlotElement);
+
+let registered = false;
+export function afterStarted(blazor) {
+  if (registered) return;
+  registered = true;
+  blazor.registerCustomEventType('klypick', {
+    browserEventName: 'kly-pick',
+    createEventArgs: (event) => ({ row: event.detail.row, series: event.detail.series }),
+  });
+  blazor.registerCustomEventType('klyresize', {
+    browserEventName: 'kly-resize',
+    createEventArgs: (event) => ({ width: event.detail.width }),
+  });
+}
+export const afterWebStarted = afterStarted;
