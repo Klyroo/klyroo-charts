@@ -32,7 +32,7 @@ public sealed record DotMark<T> : ChartMark<T>
         var rows = new List<(ChartValue X, ChartValue Y, double Size, SeriesLook Look, double? Number, T Row)>(Rows.Count);
         foreach (var row in Rows)
         {
-            var (look, number) = PaintOf(plan, row, ChartLegendShape.Symbol);
+            var (look, number) = PaintOf(plan, row, Size is null || plan.Colors.Patterns ? ChartLegendShape.Symbol : ChartLegendShape.Disc);
             ChartValue x = _x(row), y = _y(row);
             if (x.IsNone || y.IsNone || plan.Colors.Hidden(look.Name)) continue;
             plan.X.Add(x);
@@ -44,10 +44,14 @@ public sealed record DotMark<T> : ChartMark<T>
         if (Size is not null) rows = rows.OrderByDescending(r => double.IsFinite(r.Size) ? r.Size : 0).ToList();
         return b =>
         {
+            // A bubble lets the ones under it show; a dot has a ring in the color of the page, unless it is too small for one. A shade of a scale can be as light as the page, so it has an outline.
+            var outline = rows.Exists(r => r.Number is not null);
+            var style = Size is not null ? new ChartStyle { FillOpacity = 0.5, StrokeWidth = 1.5 } : new ChartStyle { Stroke = Radius < 4 ? (ChartColor?)null : ChartColor.Background };
             foreach (var r in rows)
             {
                 if (b.X.At(r.X) is not { } x || b.Y.At(r.Y) is not { } y) continue;
-                var radius = Size is null ? Radius ?? 4.5 : Math.Max(3, largest > 0 && r.Size > 0 ? Math.Sqrt(r.Size / largest) * (Radius ?? 22) : 3);
+                if (outline || Size is not null) style = style with { Stroke = r.Look.Color };
+                var radius = Size is null ? Radius ?? 5 : Math.Max(3, largest > 0 && r.Size > 0 ? Math.Sqrt(r.Size / largest) * (Radius ?? 22) : 3);
                 var color = r.Number is { } n && double.IsFinite(n) ? b.Colors.Number(n) : r.Look.Color;
                 var point = -1;
                 if (Focusable)
@@ -74,7 +78,7 @@ public sealed record DotMark<T> : ChartMark<T>
                         Marker = true,
                     });
                 }
-                b.Add(new ChartPathNode(ChartPath.Symbol(r.Look.Name is null ? 0 : r.Look.Slot, x, y, radius)) { Point = point, Style = new() { Fill = color, FillOpacity = r.Number is null ? 0.35 : 0.85, Stroke = r.Look.Color, StrokeWidth = 1.5 } });
+                b.Add(new ChartPathNode(ChartPath.Symbol(r.Look.Name is null ? 0 : Size is null ? r.Look.Slot : r.Look.Mark, x, y, radius)) { Point = point, Style = style with { Fill = color } });
             }
         };
     }
@@ -145,7 +149,11 @@ public sealed record RectMark<T> : ChartMark<T>
                     });
                 }
                 // A pixel between neighbors shows where one ends.
-                if (h >= 0.01) b.Add(new ChartRectNode(x + 0.5, y, Math.Max(0.5, w - 1), h) { Point = point, Style = new() { Fill = color, Texture = r.Look.Name is null ? 0 : r.Look.Slot % 4 } });
+                if (h < 0.01) continue;
+                var style = new ChartStyle { Fill = color, Texture = r.Number is null ? r.Look.Texture : 0 };
+                (x, w) = (x + 0.75, Math.Max(0.5, w - 1.5));
+                var radius = Math.Min(4, Math.Min(w / 3, h));
+                b.Add(_y1 is null && radius >= 0.5 ? new ChartPathNode(Outlines.Bar(x, y, w, h, radius, false, top < bottom)) { Point = point, Style = style } : new ChartRectNode(x, y, w, h, _y1 is null ? 0 : Math.Min(2, radius)) { Point = point, Style = style });
             }
         };
     }
@@ -169,7 +177,7 @@ public sealed record CellMark<T> : ChartMark<T>
     public bool ShowValue { get; init; }
 
     /// <summary>The radius of the corners.</summary>
-    public double Radius { get; init; } = 2;
+    public double Radius { get; init; } = 4;
 
     internal override string KindName => "cell";
 
@@ -180,6 +188,7 @@ public sealed record CellMark<T> : ChartMark<T>
             axis.Bands = true;
             axis.Padding = 0.06;
         }
+        plan.Tiles = true;
         var rows = new List<(ChartValue X, ChartValue Y, SeriesLook Look, double? Number, T Row)>(Rows.Count);
         foreach (var row in Rows)
         {
@@ -219,8 +228,8 @@ public sealed record CellMark<T> : ChartMark<T>
                         Hit = HitArea.Rect(x - w / 2, y - h / 2, w, h),
                     });
                 }
-                b.Add(new ChartRectNode(x - w / 2, y - h / 2, w, h, Math.Min(Radius, Math.Min(w, h) / 2)) { Point = point, Style = new() { Fill = color, Texture = r.Number is null ? r.Look.Slot % 4 : 0 } });
-                if (ShowValue && ChartText.Width(text) + 4 <= w && h >= 14) b.Add(new ChartTextNode(text, x, y) { Color = ChartColor.Highlighted, Over = color, Point = point });
+                b.Add(new ChartRectNode(x - w / 2, y - h / 2, w, h, Math.Min(Radius, Math.Min(w, h) / 2)) { Point = point, Style = new() { Fill = color, Texture = r.Number is null ? r.Look.Texture : 0 } });
+                if (ShowValue && ChartText.Width(text) + 4 <= w && h >= 14) b.Add(new ChartTextNode(text, x, y) { Color = ChartColor.Highlighted, Over = r.Number is null && r.Look.Texture > 0 ? ChartColor.Background : color, Point = point });
             }
         };
     }
@@ -301,12 +310,12 @@ public sealed record BoxMark<T> : ChartMark<T>
                 Segment(z, h, center, center);
                 Segment(l, l, center - half / 2, center + half / 2);
                 Segment(h, h, center - half / 2, center + half / 2);
-                b.Add(new ChartRectNode(x, y, w, t, 2) { Point = point, Style = new() { Fill = look.Color.WithStrength(0.3), Stroke = look.Color, StrokeWidth = 1.5 } });
+                b.Add(new ChartRectNode(x, y, w, t, Math.Min(4, Math.Min(w, t) / 2)) { Point = point, Style = new() { Fill = look.Color.WithStrength(0.22), Stroke = look.Color, StrokeWidth = 1.5 } });
                 b.Add((_across ? new ChartLineNode(m, center - half, m, center + half) : new ChartLineNode(center - half, m, center + half, m)) with { Point = point, Style = new() { Stroke = look.Color, StrokeWidth = 3 } });
                 foreach (var v in sorted.Where(v => v < low || v > high))
                 {
                     if (scale.At(v) is not { } at) continue;
-                    b.Add(new ChartPathNode(_across ? ChartPath.Symbol(0, at, center, 2.5) : ChartPath.Symbol(0, center, at, 2.5)) { Point = point, Style = new() { Stroke = look.Color, StrokeWidth = 1.5 } });
+                    b.Add(new ChartPathNode(_across ? ChartPath.Symbol(0, at, center, 2.5) : ChartPath.Symbol(0, center, at, 2.5)) { Point = point, Style = new() { Fill = look.Color.WithStrength(0.5), Stroke = look.Color } });
                 }
             }
         };

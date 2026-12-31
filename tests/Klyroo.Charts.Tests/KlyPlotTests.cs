@@ -25,16 +25,43 @@ public class KlyPlotTests : BunitContext
     public void Draws_the_chart_with_a_name_a_table_and_theme_colors()
     {
         var plot = Render<KlyPlot>(p => p.Add(c => c.Definition, Bars));
-        Assert.Equal(4, plot.FindAll("rect[data-point]").Count);
+        Assert.Equal(4, plot.FindAll("[data-layer] [data-point]").Count);
         Assert.StartsWith("Bar chart with 2 data points", plot.Find("[data-slot=plot]").GetAttribute("aria-label"));
         Assert.Equal(2, plot.FindAll("tbody tr").Count);
         Assert.Contains("from-options", plot.Find("[data-slot=legend]").ClassName);
-        Assert.Equal("chart-1", plot.Find("rect[data-point='0']").GetAttribute("data-color"));
-        Assert.Equal("var(--kly-color-text)", plot.Find("rect[data-point='0']").GetAttribute("fill"));
+        Assert.Equal("chart-1", plot.Find("[data-point='0']").GetAttribute("data-color"));
+        Assert.Equal("var(--kly-plot-color)", plot.Find("[data-point='0']").GetAttribute("fill"));
+        Assert.Empty(plot.FindAll("pattern"));
+        Assert.DoesNotContain("style=", plot.Markup);
+    }
+
+    [Fact]
+    public void Patterns_for_the_whole_app_draw_textures()
+    {
+        Services.AddKlyrooCharts(o => o.Patterns = true);
+        var plot = Render<KlyPlot>(p => p.Add(c => c.Definition, Bars));
         // The second series has a texture whose pattern is in the drawing.
-        var fill = plot.FindAll("rect[data-point]").Select(r => r.GetAttribute("fill")!).First(f => f.StartsWith("url(#", StringComparison.Ordinal));
+        var fill = plot.FindAll("[data-layer] [data-point]").Select(r => r.GetAttribute("fill")!).First(f => f.StartsWith("url(#", StringComparison.Ordinal));
         Assert.NotNull(plot.Find("pattern#" + fill[5..^1]));
         Assert.DoesNotContain("style=", plot.Markup);
+    }
+
+    [Fact]
+    public void A_gradient_is_in_the_drawing_that_uses_it()
+    {
+        var plot = Render<KlyPlot>(p => p.Add(c => c.Definition, new ChartDefinition { Marks = [Mark.AreaY(Rows.Where(r => r.Site == "A"), r => r.Month, r => r.Value)] }));
+        var fill = plot.FindAll("[data-mark] path").Select(e => e.GetAttribute("fill") ?? "").First(f => f.StartsWith("url(#", StringComparison.Ordinal));
+        Assert.NotNull(plot.Find("linearGradient#" + fill[5..^1]));
+        Assert.DoesNotContain("style=", plot.Markup);
+    }
+
+    [Fact]
+    public void The_entrance_is_a_choice_and_follows_the_axes()
+    {
+        Assert.False(Render<KlyPlot>(p => p.Add(c => c.Definition, Bars)).Find("kly-plot").HasAttribute("data-animate"));
+        Assert.Equal("wipe", Render<KlyPlot>(p => p.Add(c => c.Definition, Bars).Add(c => c.Animate, true)).Find("kly-plot").GetAttribute("data-animate"));
+        var pie = new ChartDefinition { Marks = [Mark.Pie(Rows[..2], r => r.Site, r => r.Value)] };
+        Assert.Equal("grow", Render<KlyPlot>(p => p.Add(c => c.Definition, pie).Add(c => c.Animate, true)).Find("kly-plot").GetAttribute("data-animate"));
     }
 
     [Fact]

@@ -13,7 +13,9 @@ public class MarkTests
         new("Jan", "Europe", 30), new("Jan", "Asia", 10), new("Feb", "Europe", 20), new("Feb", "Asia", 40),
     ];
 
-    private static List<ChartRectNode> Bars(ChartDefinition chart) => chart.Render(600, 300, En).Layers.Where(l => l.Kind == ChartLayerKind.Mark).SelectMany(l => l.Nodes).OfType<ChartRectNode>().ToList();
+    // The place of each bar: its left side, its top, its width and its height. A stacked bar is drawn a little shorter, for the gap between it and the next one.
+    private static List<(double X, double Y, double Width, double Height)> Bars(ChartDefinition chart) =>
+        chart.Render(600, 300, En).Points.Select(p => (p.Hit!.Value.A, p.Hit!.Value.B, p.Hit!.Value.C, p.Hit!.Value.D)).ToList();
 
     [Fact]
     public void Bars_of_several_series_stack_by_default_and_group_on_demand()
@@ -29,10 +31,10 @@ public class MarkTests
     [Fact]
     public void Normalized_bars_all_reach_the_top()
     {
-        var scene = new ChartDefinition { Marks = [Mark.BarY(Sales, s => s.Month, s => s.Amount) with { ColorBy = s => s.Region, Arrange = ChartArrange.Normalize }] }.Render(600, 300, En);
-        var heights = scene.Layers.Single(l => l.Kind == ChartLayerKind.Mark).Nodes.OfType<ChartRectNode>().GroupBy(b => Math.Round(b.X)).Select(g => g.Sum(b => b.Height)).ToList();
+        var chart = new ChartDefinition { Marks = [Mark.BarY(Sales, s => s.Month, s => s.Amount) with { ColorBy = s => s.Region, Arrange = ChartArrange.Normalize }] };
+        var heights = Bars(chart).GroupBy(b => Math.Round(b.X)).Select(g => g.Sum(b => b.Height)).ToList();
         Assert.Equal(heights[0], heights[1], 0);
-        Assert.Equal("30 (75%)", scene.Points[0].Value);
+        Assert.Equal("30 (75%)", chart.Render(600, 300, En).Points[0].Value);
     }
 
     [Fact]

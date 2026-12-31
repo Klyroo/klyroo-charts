@@ -7,6 +7,9 @@ namespace Klyroo.Charts;
 /// <summary>The colors of an exported chart, by token.</summary>
 public sealed record ChartSvgTheme
 {
+    // The colors of the theme, which the shapes take in the tone of a chart. The tables of tokens below hold the texts and the page.
+    private static readonly Dictionary<string, string> LightShapes = Shapes(false, "#b6ff00", "#1a5e68", "#2555a0", "#a53125", "#146439", "#d86010");
+    private static readonly Dictionary<string, string> DarkShapes = Shapes(true, "#b6ff00", "#64c3cf", "#7fb2ff", "#ff6b4a", "#7bd88f", "#ff8a4c");
     private static readonly Dictionary<string, string> LightTokens = new(StringComparer.Ordinal)
     {
         ["primary"] = "#3b5900",
@@ -50,15 +53,23 @@ public sealed record ChartSvgTheme
         ["chart-6"] = "warning",
     };
 
-    private readonly Dictionary<string, string> _tokens;
+    private readonly Dictionary<string, string> _tokens, _shapes;
 
-    private ChartSvgTheme(Dictionary<string, string> tokens) => _tokens = tokens;
+    private ChartSvgTheme(Dictionary<string, string> tokens, Dictionary<string, string> shapes) => (_tokens, _shapes) = (tokens, shapes);
+
+    private static Dictionary<string, string> Shapes(bool dark, params ReadOnlySpan<string> colors)
+    {
+        string[] names = ["primary", "secondary", "info", "error", "success", "warning"];
+        var shapes = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < names.Length; i++) shapes[names[i]] = Tone.Vivid(colors[i], names[i], dark);
+        return shapes;
+    }
 
     /// <summary>The default colors of Klyroo.UI on a light page.</summary>
-    public static ChartSvgTheme Light { get; } = new(LightTokens);
+    public static ChartSvgTheme Light { get; } = new(LightTokens, LightShapes);
 
     /// <summary>The default colors of Klyroo.UI on a dark page.</summary>
-    public static ChartSvgTheme Dark { get; } = new(DarkTokens);
+    public static ChartSvgTheme Dark { get; } = new(DarkTokens, DarkShapes);
 
     /// <summary>The font family of the texts.</summary>
     public string FontFamily { get; init; } = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -74,32 +85,25 @@ public sealed record ChartSvgTheme
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         if (!new ChartColor(hex).IsHexValue) throw new ArgumentException($"'{hex}' is not a color such as \"#2563eb\".", nameof(hex));
-        return new(new Dictionary<string, string>(_tokens, StringComparer.Ordinal) { [token] = hex }) { FontFamily = FontFamily, Background = Background };
+        return new(new Dictionary<string, string>(_tokens, StringComparer.Ordinal) { [token] = hex }, new Dictionary<string, string>(_shapes, StringComparer.Ordinal) { [token] = hex }) { FontFamily = FontFamily, Background = Background };
     }
 
-    /// <summary>The hex value of a color. A token the theme does not know takes the primary color.</summary>
+    /// <summary>The hex value of the color of a shape. A token the theme does not know takes the primary color.</summary>
     /// <param name="color">The color.</param>
-    public string Resolve(ChartColor color)
+    public string Resolve(ChartColor color) => Resolve(color, _shapes);
+
+    /// <summary>The hex value of the color of a text: a darker tone than a shape on a light page.</summary>
+    internal string ResolveText(ChartColor color) => Resolve(color, _tokens);
+
+    private string Resolve(ChartColor color, Dictionary<string, string> first)
     {
         var value = color.Value;
         if (!color.IsHexValue)
         {
-            value = _tokens.TryGetValue(value, out var own) ? own
-                : Series.TryGetValue(value, out var alias) ? _tokens[alias]
-                : _tokens["primary"];
+            var name = first.ContainsKey(value) || _tokens.ContainsKey(value) ? value : Series.GetValueOrDefault(value, "primary");
+            value = first.TryGetValue(name, out var own) ? own : _tokens[name];
         }
-        return color.Strength >= 1 ? value : Mix(value, _tokens["background"], color.Strength);
-    }
-
-    private static string Mix(string over, string under, double part)
-    {
-        var text = new StringBuilder("#", 7);
-        for (var i = 1; i < 7; i += 2)
-        {
-            int a = int.Parse(over.AsSpan(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture), b = int.Parse(under.AsSpan(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            text.Append(((int)Math.Round(a * part + b * (1 - part))).ToString("x2", CultureInfo.InvariantCulture));
-        }
-        return text.ToString();
+        return color.Strength >= 1 ? value : Tone.Mix(value, _tokens["background"], color.Strength);
     }
 }
 
@@ -127,13 +131,19 @@ public static class ChartSvg
         // The ids carry the content of the file, so two charts in one page do not take the patterns of each other.
         var id = "k" + Hash(scene, theme);
         var textures = scene.Layers.SelectMany(l => l.Nodes).OfType<ChartShapeNode>().Where(n => n.Style is { Texture: > 0, Fill: not null }).Select(n => (n.Style.Texture, Color: theme.Resolve(n.Style.Fill!.Value)))
-            .Concat(scene.Legend.Where(l => l.Shape == ChartLegendShape.Fill && l.Slot % 4 > 0).Select(l => (Texture: l.Slot % 4, Color: theme.Resolve(l.Color)))).Distinct().ToList();
+            .Concat(scene.Legend.Where(l => l.Texture > 0).Select(l => (l.Texture, Color: theme.Resolve(l.Color)))).Distinct().ToList();
+        var gradients = Gradients(scene);
         svg.Append("<defs>");
         svg.Append(CultureInfo.InvariantCulture, $"<clipPath id=\"{id}c\"><rect x=\"{N(scene.PlotLeft)}\" y=\"{N(scene.PlotTop)}\" width=\"{N(scene.PlotRight - scene.PlotLeft)}\" height=\"{N(scene.PlotBottom - scene.PlotTop)}\"/></clipPath>");
         for (var i = 0; i < textures.Count; i++)
         {
             var (texture, color) = textures[i];
             svg.Append(CultureInfo.InvariantCulture, $"<pattern id=\"{id}t{i}\" patternUnits=\"userSpaceOnUse\" width=\"8\" height=\"8\"><rect width=\"8\" height=\"8\" fill=\"{color}\" opacity=\"0.2\"/><path d=\"{Textures[texture]}\" {(texture == 2 ? "fill" : "fill=\"none\" stroke-width=\"1.5\" stroke")}=\"{color}\"/></pattern>");
+        }
+        for (var i = 0; i < gradients.Count; i++)
+        {
+            var g = gradients[i];
+            svg.Append(CultureInfo.InvariantCulture, $"<linearGradient id=\"{id}g{i}\"{(g.Gradient.Across ? "" : " x2=\"0\" y2=\"1\"")}><stop stop-color=\"{theme.Resolve(g.Fill)}\" stop-opacity=\"{N(g.Opacity)}\"/><stop offset=\"1\" stop-color=\"{theme.Resolve(g.Gradient.To)}\" stop-opacity=\"{N(g.Gradient.Opacity)}\"/></linearGradient>");
         }
         svg.Append("</defs>");
         if (theme.Background) svg.Append(CultureInfo.InvariantCulture, $"<rect width=\"{N(scene.Width)}\" height=\"{N(height)}\" fill=\"{theme.Resolve(ChartColor.Background)}\"/>");
@@ -147,14 +157,21 @@ public static class ChartSvg
         Legend(svg, scene, legend, theme, Fill);
         return svg.Append("</svg>").ToString();
 
-        string Fill(ChartColor color, int texture)
+        string Fill(ChartStyle style)
         {
-            var hex = theme.Resolve(color);
-            return texture == 0 ? hex : $"url(#{id}t{textures.IndexOf((texture, hex))})";
+            var hex = theme.Resolve(style.Fill!.Value);
+            return style.Texture > 0 ? $"url(#{id}t{textures.IndexOf((style.Texture, hex))})"
+                : style.Gradient is { } gradient ? $"url(#{id}g{gradients.IndexOf((style.Fill.Value, style.FillOpacity, gradient))})"
+                : hex;
         }
     }
 
-    private static void Node(StringBuilder svg, ChartNode node, ChartSvgTheme theme, Func<ChartColor, int, string> fill)
+    /// <summary>The gradients a scene needs, each once.</summary>
+    internal static List<(ChartColor Fill, double Opacity, ChartGradient Gradient)> Gradients(ChartScene scene) =>
+        scene.Layers.SelectMany(l => l.Nodes).OfType<ChartShapeNode>().Where(n => n.Style is { Gradient: not null, Fill: not null, Texture: 0 })
+            .Select(n => (n.Style.Fill!.Value, n.Style.FillOpacity, n.Style.Gradient!)).Distinct().ToList();
+
+    private static void Node(StringBuilder svg, ChartNode node, ChartSvgTheme theme, Func<ChartStyle, string> fill)
     {
         switch (node)
         {
@@ -169,17 +186,17 @@ public static class ChartSvg
                 svg.Append("<path d=\"").Append(p.Path.ToSvg()).Append('"');
                 break;
             case ChartTextNode t:
-                svg.Append(CultureInfo.InvariantCulture, $"<text x=\"{N(t.X)}\" y=\"{N(t.Y)}\" dy=\"0.35em\" text-anchor=\"{Anchor(t.Anchor)}\" font-size=\"{N(t.Size)}\" fill=\"{theme.Resolve(t.Color)}\"");
+                svg.Append(CultureInfo.InvariantCulture, $"<text x=\"{N(t.X)}\" y=\"{N(t.Y)}\" dy=\"0.35em\" text-anchor=\"{Anchor(t.Anchor)}\" font-size=\"{N(t.Size)}\" fill=\"{(Inked(t) ? Tone.Ink(theme.Resolve(t.Over!.Value)) : theme.ResolveText(t.Color))}\"");
                 if (t.Strong) svg.Append(" font-weight=\"600\"");
                 if (t.Rotation != 0) svg.Append(CultureInfo.InvariantCulture, $" transform=\"rotate({N(t.Rotation)} {N(t.X)} {N(t.Y)})\"");
-                // A thin edge in the color of the page keeps a text readable on any fill.
-                if (t.Over is not null) svg.Append(CultureInfo.InvariantCulture, $" stroke=\"{theme.Resolve(ChartColor.Background)}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\"");
+                // A thin edge in the color of the page keeps a text readable over lines.
+                if (t.Over is not null && !Inked(t)) svg.Append(CultureInfo.InvariantCulture, $" stroke=\"{theme.Resolve(ChartColor.Background)}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\"");
                 svg.Append('>').Append(Escape(t.Text)).Append("</text>");
                 return;
         }
         var style = ((ChartShapeNode)node).Style;
-        svg.Append(CultureInfo.InvariantCulture, $" fill=\"{(style.Fill is { } f ? fill(f, style.Texture) : "none")}\"");
-        if (style.Fill is not null && style.FillOpacity < 1 && style.Texture == 0) svg.Append(CultureInfo.InvariantCulture, $" fill-opacity=\"{N(style.FillOpacity)}\"");
+        svg.Append(CultureInfo.InvariantCulture, $" fill=\"{(style.Fill is null ? "none" : fill(style))}\"");
+        if (style.Fill is not null && style is { FillOpacity: < 1, Texture: 0, Gradient: null }) svg.Append(CultureInfo.InvariantCulture, $" fill-opacity=\"{N(style.FillOpacity)}\"");
         if (style.Stroke is { } s)
         {
             svg.Append(CultureInfo.InvariantCulture, $" stroke=\"{theme.Resolve(s)}\" stroke-width=\"{N(style.StrokeWidth)}\"");
@@ -208,7 +225,7 @@ public static class ChartSvg
         return rows;
     }
 
-    private static void Legend(StringBuilder svg, ChartScene scene, List<List<(ChartLegendItem Item, double X)>> rows, ChartSvgTheme theme, Func<ChartColor, int, string> fill)
+    private static void Legend(StringBuilder svg, ChartScene scene, List<List<(ChartLegendItem Item, double X)>> rows, ChartSvgTheme theme, Func<ChartStyle, string> fill)
     {
         var y = scene.Height + 8;
         foreach (var row in rows)
@@ -237,7 +254,7 @@ public static class ChartSvg
         Node(svg, new ChartTextNode(scale.Max, left + 6, y) { Anchor = ChartAnchor.Start }, theme, fill);
     }
 
-    /// <summary>What a legend shows beside the name of a series, in a box of 20 by 12 pixels: its line with its dash, its texture or its symbol.</summary>
+    /// <summary>What a legend shows beside the name of a series, in a box of 20 by 12 pixels: its line, its color with its texture, or its symbol.</summary>
     /// <param name="item">The series.</param>
     /// <param name="x">The left side of the box.</param>
     /// <param name="y">The middle of the box.</param>
@@ -246,12 +263,18 @@ public static class ChartSvg
         ArgumentNullException.ThrowIfNull(item);
         return item.Shape switch
         {
-            ChartLegendShape.Line => [new ChartLineNode(x, y, x + 20, y) { Style = new() { Stroke = item.Color, StrokeWidth = 2, Dash = LineMark<int>.DashOf(item.Dash, item.Slot) } }],
-            ChartLegendShape.Symbol => [new ChartPathNode(ChartPath.Symbol(item.Slot, x + 10, y, 4.5)) { Style = new() { Fill = item.Color, FillOpacity = 0.35, Stroke = item.Color, StrokeWidth = 1.5 } }],
+            ChartLegendShape.Line when LineMark<int>.DashOf(item.Dash, item.Patterns ? item.Slot : 0) is { } dash => [new ChartPathNode(new ChartPath().MoveTo(x + 1, y).LineTo(x + 19, y)) { Style = new() { Stroke = item.Color, StrokeWidth = 2.5, Dash = dash } }],
+            ChartLegendShape.Line => [new ChartRectNode(x + 2, y - 2, 16, 4, 2) { Style = new() { Fill = item.Color } }],
+            ChartLegendShape.Symbol => [new ChartPathNode(ChartPath.Symbol(item.Slot, x + 10, y, 5)) { Style = new() { Fill = item.Color } }],
+            ChartLegendShape.Disc => [new ChartPathNode(ChartPath.Symbol(0, x + 10, y, 5.5)) { Style = new() { Fill = item.Color, FillOpacity = 0.5, Stroke = item.Color, StrokeWidth = 1.5 } }],
             ChartLegendShape.Tint => [new ChartRectNode(x + 2, y - 5.5, 16, 11, 2) { Style = new() { Fill = item.Color.WithStrength(0.22), Stroke = item.Color } }],
-            _ => [new ChartRectNode(x + 2, y - 5.5, 16, 11, 2) { Style = new() { Fill = item.Color, Texture = item.Slot % 4, Stroke = item.Color } }],
+            _ when item.Texture > 0 => [new ChartRectNode(x + 2, y - 5.5, 16, 11, 3) { Style = new() { Fill = item.Color, Texture = item.Texture, Stroke = item.Color } }],
+            _ => [new ChartRectNode(x + 4, y - 6, 12, 12, 4) { Style = new() { Fill = item.Color } }],
         };
     }
+
+    /// <summary>Whether a text is over a shape, where it is black or white.</summary>
+    internal static bool Inked(ChartTextNode text) => text.Over is { } over && over.Value != ChartColor.Background.Value;
 
     internal static string Anchor(ChartAnchor anchor) => anchor switch { ChartAnchor.Start => "start", ChartAnchor.End => "end", _ => "middle" };
 

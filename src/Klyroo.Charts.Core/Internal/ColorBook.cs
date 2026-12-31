@@ -2,8 +2,14 @@ using System.Globalization;
 
 namespace Klyroo.Charts.Internal;
 
-/// <summary>A series as the marks draw it: its name (null when the chart does not name one), its color and its slot.</summary>
-internal readonly record struct SeriesLook(string? Name, ChartColor Color, int Slot);
+/// <summary>A series as the marks draw it: its name (null when the chart does not name one), its color, its slot, and whether it differs by more than its color.</summary>
+internal readonly record struct SeriesLook(string? Name, ChartColor Color, int Slot, bool Patterns)
+{
+    /// <summary>The texture of a fill, 0 for none.</summary>
+    public int Texture => Name is null ? 0 : Mark % 4;
+    /// <summary>The slot a dash and the symbols of a line come from: that of the first series without patterns.</summary>
+    public int Mark => Patterns ? Slot : 0;
+}
 
 /// <summary>Gives each series its color, and each number of a color channel its own.</summary>
 internal sealed class ColorBook
@@ -11,32 +17,35 @@ internal sealed class ColorBook
     private readonly ChartColorScale _scale;
     private readonly CultureInfo _culture;
     private readonly IReadOnlyCollection<string> _hidden;
+    private readonly bool _patterns;
     private readonly Dictionary<string, int> _slots = new(StringComparer.Ordinal);
     private readonly List<(string Name, ChartColor? Own, ChartLegendShape Shape, bool Used, IReadOnlyList<float>? Dash)> _series = [];
     private double _min = double.PositiveInfinity, _max = double.NegativeInfinity;
 
-    public ColorBook(ChartColorScale scale, CultureInfo culture, IReadOnlyCollection<string> hidden)
+    public ColorBook(ChartColorScale scale, CultureInfo culture, IReadOnlyCollection<string> hidden, bool patterns)
     {
         _scale = scale;
         _culture = culture;
         _hidden = hidden;
+        _patterns = patterns || scale.Patterns;
         foreach (var value in scale.Domain ?? []) Slot(NameOf(value), null, ChartLegendShape.Fill, false);
     }
 
+    public bool Patterns => _patterns;
     public bool HasNumbers => _max >= _min;
     public string Label => _scale.Label ?? "";
 
     public SeriesLook Series(string name, ChartColor? own, ChartLegendShape shape)
     {
         var slot = Slot(name, own, shape, true);
-        return new(name, ColorOf(slot), slot);
+        return new(name, ColorOf(slot), slot, _patterns);
     }
 
     /// <summary>The dash a line sets itself, for its entry in the legend.</summary>
     public void Dash(int slot, IReadOnlyList<float> dash) => _series[slot] = _series[slot] with { Dash = _series[slot].Dash ?? dash };
 
     /// <summary>The look of a mark that names no series.</summary>
-    public SeriesLook Plain(ChartColor? own) => new(null, own ?? Palette(0), 0);
+    public SeriesLook Plain(ChartColor? own) => new(null, own ?? Palette(0), 0, _patterns);
 
     public bool Hidden(string? name) => name is not null && _hidden.Contains(name);
 
@@ -74,7 +83,7 @@ internal sealed class ColorBook
     }
 
     public List<ChartLegendItem> Legend() =>
-        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name)) { Dash = p.s.Dash }).ToList();
+        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name)) { Dash = p.s.Dash, Patterns = _patterns }).ToList();
 
     private (double Min, double Max) Bounds => (_scale.Min ?? _min, _scale.Max ?? _max);
 

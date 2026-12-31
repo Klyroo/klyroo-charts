@@ -82,7 +82,9 @@ public class KlyPlotTests
     [Fact]
     public void Chart_tokens_follow_the_semantic_colors_and_strength_mixes_with_the_page()
     {
-        Assert.Equal(KlyTheme.Resolve(KlyColor.Primary).Text, PlotColors.Resolve("chart-1"));
+        Assert.Equal(KlyTheme.Resolve(KlyColor.Primary).Text, PlotColors.ResolveText("chart-1"));
+        // A shape is more vivid than a text of the same color.
+        Assert.NotEqual(KlyTheme.Resolve(KlyColor.Primary).Text, PlotColors.Resolve("chart-1"));
         Assert.Equal(Color.FromArgb("#2563eb"), PlotColors.Resolve("#2563eb").Dark);
         Assert.Equal(KlyTheme.Background.Light.ToHex(), PlotColors.Resolve(new ChartColor("chart-1").WithStrength(0)).Light.ToHex());
         Assert.Throws<InvalidOperationException>(() => PlotColors.Resolve("no-such-color"));

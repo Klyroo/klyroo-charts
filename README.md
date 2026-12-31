@@ -34,7 +34,7 @@ var chart = new ChartDefinition
 - **A grammar, not a list of kinds**: 21 mark factories over shared scales. Each mark has its own rows and typed lambdas, so marks over different data share one chart.
 - **One definition, three renderers**: SVG in Blazor, a native canvas in .NET MAUI without a web view, and a standalone SVG file for a report, an e-mail or a test.
 - **Works without JavaScript**: the server draws the chart in static SSR. A small module, loaded by Blazor, adds the tooltip and the arrow keys in the browser, with no round trip.
-- **Accessible by default**: a generated description, a data table, keyboard navigation with announcements, and series that differ by dash, symbol and texture as well as by color.
+- **Accessible by default**: a generated description, a data table, keyboard navigation with announcements, colors with enough contrast that differ in lightness as well as in hue, and textures and dashes when you ask for them.
 - **Themed by tokens**: colors are names such as `chart-1` or `primary`, so a chart follows the theme and the dark mode of Klyroo.UI. A color that is neither a token nor a hex value is refused.
 - **Scales that read well**: linear, log, square root, symlog, time, band and point, with round ticks in the culture of the page, labels that never overlap, and margins measured from them.
 - **Transforms included**: bins, moving average, linear regression, density, quantiles, waterfall, folding and downsampling, as plain functions over your rows.

@@ -48,9 +48,9 @@ internal sealed class PlotCanvas : ThemedGraphicsView
     {
         if (dirtyRect.Width <= 0 || dirtyRect.Height <= 0) return;
         var scene = SceneFor(dirtyRect.Width, dirtyRect.Height);
-        PlotPainter.Draw(canvas, scene);
-        if (Active < 0) return;
-        var group = scene.Groups[Active];
+        var group = Active < 0 ? null : scene.Groups[Active];
+        PlotPainter.Draw(canvas, scene, group);
+        if (group is null) return;
         Highlight(canvas, scene, group);
         Tooltip(canvas, scene, group);
     }
@@ -75,12 +75,15 @@ internal sealed class PlotCanvas : ThemedGraphicsView
 
     private static void Highlight(ICanvas canvas, ChartScene scene, ChartFocusGroup group)
     {
-        var line = new ChartStyle { Stroke = ChartColor.BorderAccented };
+        // A bar shows by itself which group it is of: the line is for values on a line or a surface.
+        if (!group.Points.Any(p => p.Marker)) return;
+        var line = new ChartStyle { Stroke = ChartColor.BorderAccented, StrokeOpacity = 0.7 };
         if (scene.Focus == ChartFocus.X) PlotPainter.Draw(canvas, new ChartLineNode(group.X, scene.PlotTop, group.X, scene.PlotBottom) { Style = line });
         if (scene.Focus == ChartFocus.Y) PlotPainter.Draw(canvas, new ChartLineNode(scene.PlotLeft, group.Y, scene.PlotRight, group.Y) { Style = line });
         foreach (var point in group.Points.Where(p => p.Marker))
         {
-            PlotPainter.Draw(canvas, new ChartPathNode(ChartPath.Symbol(0, point.X, point.Y, 5)) { Style = new() { Fill = ChartColor.Background, Stroke = point.Color, StrokeWidth = 2 } });
+            PlotPainter.Draw(canvas, new ChartPathNode(ChartPath.Symbol(0, point.X, point.Y, 9)) { Style = new() { Fill = point.Color, FillOpacity = 0.2 } });
+            PlotPainter.Draw(canvas, new ChartPathNode(ChartPath.Symbol(0, point.X, point.Y, 5)) { Style = new() { Fill = point.Color, Stroke = ChartColor.Background, StrokeWidth = 2 } });
         }
     }
 
@@ -106,9 +109,12 @@ internal sealed class PlotCanvas : ThemedGraphicsView
         x = Math.Clamp(x, 4, Math.Max(4, scene.Width - width - 4));
         y = Math.Clamp(y, 4, Math.Max(4, scene.Height - height - 4));
 
-        var radius = (float)KlyTheme.Radius;
+        const float radius = 8;
+        canvas.SaveState();
+        canvas.SetShadow(new SizeF(0, 4), 12, Colors.Black.WithAlpha(0.18f));
         canvas.FillColor = KlyTheme.BackgroundElevated.Resolve();
         canvas.FillRoundedRectangle((float)x, (float)y, (float)width, (float)height, radius);
+        canvas.RestoreState();
         canvas.StrokeColor = KlyTheme.Border.Resolve();
         canvas.StrokeSize = 1;
         canvas.StrokeDashPattern = null;
@@ -124,7 +130,7 @@ internal sealed class PlotCanvas : ThemedGraphicsView
             var at = x + Pad;
             if (r.Color is { } color)
             {
-                PlotPainter.Draw(canvas, new ChartRectNode(at, middle - 5, 10, 10, 2) { Style = new() { Fill = color } });
+                PlotPainter.Draw(canvas, new ChartRectNode(at, middle - 5, 10, 10, 3) { Style = new() { Fill = color } });
                 at += Swatch;
             }
             PlotPainter.Draw(canvas, new ChartTextNode(r.Label, at, middle) { Anchor = ChartAnchor.Start, Size = 12 });
@@ -134,7 +140,7 @@ internal sealed class PlotCanvas : ThemedGraphicsView
     }
 }
 
-/// <summary>What the legend shows beside a series: a piece of its line, its texture or its symbol, drawn as in the chart.</summary>
+/// <summary>What the legend shows beside a series: a piece of its line, its color with its texture, or its symbol, drawn as in the chart.</summary>
 internal sealed class PlotSwatch : ThemedGraphicsView
 {
     private readonly IReadOnlyList<ChartNode> _nodes;

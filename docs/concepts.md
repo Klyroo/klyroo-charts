@@ -65,7 +65,7 @@ You read a scene in a test, in an export, or in a renderer of your own. `Render`
 
 - `Layers`: each `ChartLayer` holds shapes drawn together, and its `ChartLayerKind` says whether they are the grid, a mark or an axis. A shape is a `ChartNode`: a text, or a `ChartShapeNode` with a style. An outline is a `ChartPath`, made of `ChartPathStep` values whose `ChartPathVerb` is a move, a line, a curve or a close.
 - `Groups`: each `ChartFocusGroup` is a tooltip, with a `ChartTooltipRow` per line and its text as one sentence. Its `ChartPoint` values have the place, the color and the row of your data, and a `ChartField` for each other thing the tooltip says.
-- `Legend`: a `ChartLegendItem` per series, whose `ChartLegendShape` is a line, a filled square, a symbol or a tint. A chart colored by numbers has a `ChartColorLegend` in `ColorLegend` instead.
+- `Legend`: a `ChartLegendItem` per series, whose `ChartLegendShape` is a line, a filled square, a symbol, a disc for bubbles or a tint. A chart colored by numbers has a `ChartColorLegend` in `ColorLegend` instead.
 - `Table`: a `ChartTable`. `Rows` are the texts, and `Values` the numbers and dates they were written from, for an export.
 - `Description`: what the chart shows, in a sentence.
 
@@ -76,13 +76,38 @@ The pointer and the arrow keys move between **groups**: every value of a column 
 ## Accessibility
 
 - The drawing has a generated name, or yours, and the numbers are in a table: hidden from view by default, visible or behind a button with `Table`.
-- Series differ by dash, symbol and texture, not by color alone.
+- Two series side by side differ in lightness as well as in hue, a gap separates bars, slices and stacked areas, and every shape has a contrast of 3 to 1 with the page. `Patterns` adds a texture, a dash and a symbol to each series, for a print in black and white or readers who need them: see [below](#textures-and-dashes).
 - The chart takes the focus once. The arrow keys, Home and End move, Escape closes the tooltip, and each move is announced.
 - A hidden series has its name struck through in the legend, and its button says it is not pressed.
+
+## Colors on a chart
+
+A theme of Klyroo.UI has colors made for buttons and texts. On a chart they are thin lines and large surfaces, so a chart gives each one a tone of its own:
+
+- **Vivid**: as saturated as the hue allows, with a contrast of 3 to 1 on the page in light and dark mode.
+- **Light and dark in turn**: `chart-2` is darker than `chart-1`, and `chart-3` lighter again. Two neighbors then differ for a reader who does not tell their hues apart, and in a gray print.
+- **Black or white texts**: a value written on a shape takes the one with the higher contrast. `Over` of a `Mark.Text` asks for the same.
+
+A surface alone fades toward its axis, which is a `ChartGradient` in the `ChartStyle` of a shape: `To` is the other color, `Opacity` that of its end, and `Across` runs it from left to right instead of top to bottom.
+
+The tones are the same in Blazor, in .NET MAUI and in a file. In Blazor, a color of your own wins with one line of CSS:
+
+```css
+kly-plot [data-color='chart-1'] { --kly-plot-color: #2563eb; }
+```
+
+### Textures and dashes
+
+`Patterns = true` in the `Color` of a chart gives each series a texture, a dash and a symbol. For every chart of an app, turn it on in its options:
+
+```csharp
+builder.Services.AddKlyrooCharts(options => options.Patterns = true);
+```
 
 ## Design decisions
 
 - **Server-drawn SVG rather than a canvas**: it renders in static SSR, stays sharp when printed and follows the theme with CSS. The price is one element per value: see [Large data](guides.md#large-data).
 - **Colors are names**: `ChartColor` takes a token or `#rrggbb` and nothing else, so a color that comes from data cannot carry CSS into the page.
-- **No animation**: a chart that moves is harder to read and to test, and some readers cannot stand it.
+- **Still by default**: a chart that moves is harder to read and to test, and some readers cannot stand it. `Animate` draws the marks in once, and never for a reader who asks their system for less motion.
+- **Solid by default**: textures and dashes make a drawing heavier for everyone, so they are a choice. What tells series apart without them is in [Accessibility](#accessibility).
 - **The words come from Klyroo.UI**: the description, the hints and the table are in the 12 languages of Klyroo.UI. The native package and the core are in English until you set `ChartTexts`.

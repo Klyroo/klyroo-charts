@@ -1,11 +1,23 @@
+using Klyroo.Charts.Internal;
+
 namespace Klyroo.Charts.Maui;
 
 /// <summary>The native colors of a scene.</summary>
 internal static class PlotColors
 {
-    /// <summary>The color in both themes. A token is the text variant of its color, which has the contrast of a line or an outline, as in Blazor.</summary>
+    /// <summary>The color of a shape in both themes: the color of the token in the tone of a chart, as in Blazor.</summary>
     /// <exception cref="InvalidOperationException">The token is not a color of the theme and was not registered with <see cref="KlyTheme.Register"/>.</exception>
-    public static KlyThemeColor Resolve(ChartColor color)
+    public static KlyThemeColor Resolve(ChartColor color) => Resolve(color, set => new(Vivid(set.Fill.Light, color.Value, false), Vivid(set.Fill.Dark, color.Value, true)));
+
+    /// <summary>The color of a text in both themes: the text variant of the token.</summary>
+    public static KlyThemeColor ResolveText(ChartColor color) => Resolve(color, set => set.Text);
+
+    /// <summary>Black or white, whichever reads better over a color.</summary>
+    public static Color Ink(Color over) => Color.FromArgb(Tone.Ink(over.ToHex()));
+
+    private static Color Vivid(Color color, string token, bool dark) => Color.FromArgb(Tone.Vivid(color.ToHex(), token, dark));
+
+    private static KlyThemeColor Resolve(ChartColor color, Func<KlyColorSet, KlyThemeColor> pick)
     {
         var own = color.IsHexValue ? new KlyThemeColor(Color.FromArgb(color.Value), Color.FromArgb(color.Value)) : color.Value switch
         {
@@ -15,7 +27,8 @@ internal static class PlotColors
             "background" => KlyTheme.Background,
             "border" => KlyTheme.Border,
             "border-accented" => KlyTheme.BorderAccented,
-            _ => Token(color.Value).Text,
+            "neutral" => Token(color.Value).Text,
+            _ => pick(Token(color.Value)),
         };
         return color.Strength >= 1 ? own : new(Mix(own.Light, KlyTheme.Background.Light, color.Strength), Mix(own.Dark, KlyTheme.Background.Dark, color.Strength));
     }
@@ -44,9 +57,5 @@ internal static class PlotColors
         _ => (KlyColor?)null,
     };
 
-    private static Color Mix(Color over, Color under, double part)
-    {
-        var p = (float)part;
-        return new(over.Red * p + under.Red * (1 - p), over.Green * p + under.Green * (1 - p), over.Blue * p + under.Blue * (1 - p));
-    }
+    private static Color Mix(Color over, Color under, double part) => Color.FromArgb(Tone.Mix(over.ToHex(), under.ToHex(), part));
 }

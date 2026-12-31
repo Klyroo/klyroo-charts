@@ -9,7 +9,25 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.
+- Two pages draw every option beside its other values, 96 examples with their code: [options of the marks](https://charts.klyroo.xyz/mark-options/) and [options of the chart](https://charts.klyroo.xyz/chart-options/). The [documentation](https://charts.klyroo.xyz/documentation/) opens on all the charts, and each guide shows what it draws.
+- `KlyPlot.Animate`: the marks draw themselves in when the chart appears, unless the reader asks their system for less motion.
+- `ChartStyle.Gradient` and `ChartGradient`, for a shape that fades or goes from one color to another.
+- `AreaMark.Fade`: a surface alone fades toward its axis. `false` keeps one tone.
+- `TextMark.Over` and `ChartTextNode.Over`: what is under a text, so that it is black or white over a shape, or has an edge over lines.
+- `Patterns` of `ChartColorScale`, `ChartRenderOptions` and `KlyrooChartsOptions`: a texture, a dash and a symbol for each series.
+- `KlyPlotUi.Halo`: the ring around the value the pointer is on.
 - `ChartLegendItem.Dash`: the dash that the line of a series sets itself.
+
+### Changed
+
+- A new look for every chart, in Blazor, .NET MAUI and SVG files:
+  - Colors are more vivid, have a contrast of 3 to 1 on the page, and are light and dark in turn, so that two series side by side differ in more than their hue. Shades between two colors are even to the eye.
+  - Lines are 2.5 pixels wide, areas fade, bars and slices have rounded ends and a gap between them, bubbles are see-through discs, dots have a ring, treemap tiles are solid and Sankey ribbons go from the color of one step to that of the next.
+  - The grid is quieter, and heatmaps have no axis lines around them.
+  - A text over a shape is black or white, whichever has the higher contrast: 4.5 to 1 or more.
+  - Pointing at a value fades the others, the tooltip glides from one to the next, and the crosshair is only on charts with lines or dots.
+- Series no longer have a texture or a dash until you ask for `Patterns`. To keep them in every chart: `AddKlyrooCharts(options => options.Patterns = true)`.
+- The defaults of `BarMark.Radius` (5), `BarMark.MaxWidth` (56), `CellMark.Radius` (4), `LineMark.Width` (2.5), `AreaMark.Opacity` (0.35, and 0.9 for a stack) and `ChartAxis.Padding`.
 
 ### Fixed
 

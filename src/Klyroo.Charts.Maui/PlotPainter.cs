@@ -5,13 +5,21 @@ namespace Klyroo.Charts.Maui;
 /// <summary>Draws the shapes of a scene on a native canvas.</summary>
 internal static class PlotPainter
 {
-    public static void Draw(ICanvas canvas, ChartScene scene)
+    /// <summary>Draws a scene. With a group in focus, the shapes of the other values fade.</summary>
+    public static void Draw(ICanvas canvas, ChartScene scene, ChartFocusGroup? focus = null)
     {
+        // The values of a line or a surface have markers instead.
+        var bright = focus is null || (scene.Focus is ChartFocus.X or ChartFocus.Y && focus.Points.Any(p => p.Marker)) ? null : focus.Points.Select(p => p.Index).ToHashSet();
         foreach (var layer in scene.Layers)
         {
             canvas.SaveState();
             if (layer.Clip) canvas.ClipRectangle((float)scene.PlotLeft, (float)scene.PlotTop, (float)Math.Max(0, scene.PlotRight - scene.PlotLeft), (float)Math.Max(0, scene.PlotBottom - scene.PlotTop));
-            foreach (var node in layer.Nodes) Draw(canvas, node);
+            foreach (var node in layer.Nodes)
+            {
+                if (bright is not null) canvas.Alpha = node.Point < 0 || bright.Contains(node.Point) ? 1 : 0.5f;
+                Draw(canvas, node);
+            }
+            if (bright is not null) canvas.Alpha = 1;
             canvas.RestoreState();
         }
     }
@@ -75,6 +83,16 @@ internal static class PlotPainter
         {
             var color = PlotColors.Resolve(fill).Resolve();
             canvas.FillColor = style.Texture > 0 ? color.WithAlpha(0.2f) : style.FillOpacity < 1 ? color.WithAlpha((float)style.FillOpacity) : color;
+            if (style is { Gradient: { } gradient, Texture: 0 })
+            {
+                canvas.SetFillPaint(new LinearGradientPaint
+                {
+                    StartColor = color.WithAlpha((float)style.FillOpacity),
+                    EndColor = PlotColors.Resolve(gradient.To).Resolve().WithAlpha((float)gradient.Opacity),
+                    StartPoint = new(0, 0),
+                    EndPoint = gradient.Across ? new(1, 0) : new(0, 1),
+                }, bounds);
+            }
             canvas.FillPath(path);
             if (style.Texture > 0) Texture(canvas, path, bounds, color, style.Texture);
         }
@@ -129,13 +147,14 @@ internal static class PlotPainter
         if (text.Rotation != 0) canvas.Rotate((float)text.Rotation, (float)text.X, (float)text.Y);
         canvas.FontSize = (float)text.Size;
         canvas.Font = text.Strong ? GraphicsFont.DefaultBold : GraphicsFont.Default;
-        if (text.Over is not null)
+        var inked = ChartSvg.Inked(text);
+        if (text.Over is not null && !inked)
         {
-            // An edge in the color of the page keeps a text readable on any fill and texture.
+            // An edge in the color of the page keeps a text readable over lines and textures.
             canvas.FontColor = KlyTheme.Background.Resolve();
             foreach (var (dx, dy) in (ReadOnlySpan<(float, float)>)[(-1, -1), (1, -1), (-1, 1), (1, 1), (0, -1.4f), (0, 1.4f), (-1.4f, 0), (1.4f, 0)]) Write(dx, dy);
         }
-        canvas.FontColor = PlotColors.Resolve(text.Color).Resolve();
+        canvas.FontColor = inked ? PlotColors.Ink(PlotColors.Resolve(text.Over!.Value).Resolve()) : PlotColors.ResolveText(text.Color).Resolve();
         Write(0, 0);
         canvas.RestoreState();
 

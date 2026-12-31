@@ -18,7 +18,7 @@ internal sealed class Domain(ChartAxis axis, string name)
     /// <summary>A mark is read from zero.</summary>
     public bool FromZero { get; set; }
     /// <summary>The space between bands when the axis does not set one.</summary>
-    public double Padding { get; set; } = 0.2;
+    public double Padding { get; set; } = 0.28;
 
     public void Add(ChartValue value)
     {
@@ -179,7 +179,7 @@ internal sealed class ContinuousScale : PlacedScale
 
     public override bool Discrete => false;
 
-    public override double Band => _gap <= 0 || _kind is not (ChartScale.Linear or ChartScale.Time) ? 0 : _gap / (_max - _min) * Length * (1 - Math.Clamp(Axis.Padding ?? 0.2, 0, 0.95));
+    public override double Band => _gap <= 0 || _kind is not (ChartScale.Linear or ChartScale.Time) ? 0 : _gap / (_max - _min) * Length * (1 - Math.Clamp(Axis.Padding ?? 0.28, 0, 0.95));
 
     public override double? At(ChartValue value)
     {

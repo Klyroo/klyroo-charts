@@ -80,7 +80,7 @@ public sealed record ChartAxis
     /// <summary>Writes the values in place of <see cref="Format"/>. It receives the culture of the chart.</summary>
     public Func<ChartValue, CultureInfo, string>? Formatter { get; init; }
 
-    /// <summary>The share of a band left empty between two categories, from 0 to 0.95.</summary>
+    /// <summary>The share of a band left empty between two categories, from 0 to 0.95. Defaults to 0.28, and to 0.06 between the cells of a heatmap.</summary>
     public double? Padding { get; init; }
 
     internal string? Custom(ChartValue value, CultureInfo culture) =>
@@ -97,6 +97,12 @@ public sealed record ChartColorScale
 
     /// <summary>The series in order, which fixes the color of each one whatever the data holds. A series that is not listed comes after them.</summary>
     public IReadOnlyList<ChartValue>? Domain { get; init; }
+
+    /// <summary>
+    /// Whether the series also differ by a texture, a dash and a symbol, for a print in black and white or a reader who does not tell the colors apart. Off by default: the
+    /// colors of two series in a row are also apart in lightness, and the legend, the tooltip and the data table name every series.
+    /// </summary>
+    public bool Patterns { get; init; }
 
     /// <summary>The color of the high end of a scale of numbers. The low end fades into the background of the page.</summary>
     public ChartColor High { get; init; } = new("chart-1");
@@ -191,6 +197,9 @@ public sealed record ChartRenderOptions
 
     /// <summary>The names of the series to leave out, as an interactive legend does. The other series keep their color.</summary>
     public IReadOnlyCollection<string> HiddenSeries { get; init; } = [];
+
+    /// <summary>Gives every series a texture, a dash and a symbol as well as a color, whatever <see cref="ChartColorScale.Patterns"/> says.</summary>
+    public bool Patterns { get; init; }
 
     /// <summary>The words the chart writes by itself.</summary>
     public ChartTexts Texts { get; init; } = new();

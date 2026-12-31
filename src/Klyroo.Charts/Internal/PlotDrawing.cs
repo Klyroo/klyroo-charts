@@ -28,7 +28,7 @@ internal sealed class PlotDrawing : IComponent
     {
         var scene = _scene!;
         var fills = scene.Layers.SelectMany(l => l.Nodes).OfType<ChartShapeNode>().Where(n => n.Style is { Texture: > 0, Fill: not null }).Select(n => (n.Style.Fill!.Value, n.Style.Texture))
-            .Concat(scene.Legend.Where(l => l.Shape == ChartLegendShape.Fill && l.Slot % 4 > 0).Select(l => (l.Color, l.Slot % 4)))
+            .Concat(scene.Legend.Where(l => l.Texture > 0).Select(l => (l.Color, l.Texture)))
             .Distinct().ToList();
         b.OpenElement(0, "defs");
         b.OpenElement(1, "clipPath");
@@ -41,15 +41,23 @@ internal sealed class PlotDrawing : IComponent
         b.CloseElement();
         b.CloseElement();
         foreach (var (color, texture) in fills) Pattern(b, _id, color, texture);
+        foreach (var (fill, opacity, gradient) in ChartSvg.Gradients(scene)) Gradient(b, _id, fill, opacity, gradient);
         b.CloseElement();
         foreach (var layer in scene.Layers)
         {
             b.OpenElement(20, "g");
             b.AddAttribute(21, "data-layer", layer.Name);
-            if (layer.Clip) b.AddAttribute(22, "clip-path", $"url(#{_id}-clip)");
-            b.OpenRegion(23);
+            if (layer.Kind == ChartLayerKind.Mark) b.AddAttribute(24, "data-mark", "");
+            if (layer.Clip)
+            {
+                // A group of its own: the entrance of a mark has another clip.
+                b.OpenElement(25, "g");
+                b.AddAttribute(26, "clip-path", $"url(#{_id}-clip)");
+            }
+            b.OpenRegion(27);
             foreach (var node in layer.Nodes) Node(b, node, _id);
             b.CloseRegion();
+            if (layer.Clip) b.CloseElement();
             b.CloseElement();
         }
     }
@@ -65,19 +73,22 @@ internal sealed class PlotDrawing : IComponent
             b.AddAttribute(3, "dy", "0.35em");
             b.AddAttribute(4, "text-anchor", ChartSvg.Anchor(t.Anchor));
             b.AddAttribute(5, "font-size", N(t.Size));
-            b.AddAttribute(6, "data-color", PlotPaint.Token(t.Color));
-            b.AddAttribute(7, "fill", PlotPaint.Css(t.Color));
+            // Over a shape, the text is black or white and follows the color of that shape.
+            var over = ChartSvg.Inked(t) ? t.Over : null;
+            b.AddAttribute(6, "data-color", PlotPaint.Token(over ?? t.Color));
+            b.AddAttribute(7, "fill", over is { } under ? PlotPaint.InkCss(under) : PlotPaint.TextCss(t.Color));
             if (t.Strong) b.AddAttribute(8, "font-weight", "600");
             if (t.Rotation != 0) b.AddAttribute(9, "transform", $"rotate({N(t.Rotation)} {N(t.X)} {N(t.Y)})");
-            if (t.Over is not null)
+            if (t.Over is not null && over is null)
             {
-                // A thin edge in the color of the page keeps a text readable on any fill and texture.
+                // A thin edge in the color of the page keeps a text readable over lines and textures.
                 b.AddAttribute(10, "stroke", "var(--klyroo-bg)");
                 b.AddAttribute(11, "stroke-width", "3");
                 b.AddAttribute(12, "stroke-linejoin", "round");
                 b.AddAttribute(13, "paint-order", "stroke");
             }
-            b.AddContent(14, t.Text);
+            if (t.Point >= 0) b.AddAttribute(14, "data-point", t.Point);
+            b.AddContent(15, t.Text);
             b.CloseElement();
             return;
         }
@@ -124,8 +135,8 @@ internal sealed class PlotDrawing : IComponent
         var token = (style.Fill is { } a ? PlotPaint.Token(a) : null) ?? (style.Stroke is { } c ? PlotPaint.Token(c) : null);
         b.AddAttribute(50, "data-color", token);
         if (shape.Point >= 0) b.AddAttribute(51, "data-point", shape.Point);
-        b.AddAttribute(52, "fill", style.Fill is not { } fill ? "none" : style.Texture == 0 ? PlotPaint.Css(fill) : $"url(#{PatternId(id, fill, style.Texture)})");
-        if (style.Fill is not null && style.Texture == 0 && style.FillOpacity < 1) b.AddAttribute(53, "fill-opacity", N(style.FillOpacity));
+        b.AddAttribute(52, "fill", style.Fill is not { } fill ? "none" : style.Texture > 0 ? $"url(#{PatternId(id, fill, style.Texture)})" : style.Gradient is { } g ? $"url(#{GradientId(id, fill, style.FillOpacity, g)})" : PlotPaint.Css(fill));
+        if (style is { Fill: not null, Texture: 0, Gradient: null, FillOpacity: < 1 }) b.AddAttribute(53, "fill-opacity", N(style.FillOpacity));
         if (style.Stroke is { } stroke)
         {
             b.AddAttribute(54, "stroke", PlotPaint.Css(stroke));
@@ -164,7 +175,33 @@ internal sealed class PlotDrawing : IComponent
         b.CloseElement();
     }
 
-    private static string PatternId(string id, ChartColor color, int texture) => $"{id}-{color.Value.TrimStart('#')}{(color.Strength < 1 ? "-" + (int)Math.Round(color.Strength * 1000) : "")}-t{texture}";
+    private static void Gradient(RenderTreeBuilder b, string id, ChartColor fill, double opacity, ChartGradient gradient)
+    {
+        b.OpenElement(30, "linearGradient");
+        b.AddAttribute(31, "id", GradientId(id, fill, opacity, gradient));
+        if (!gradient.Across)
+        {
+            b.AddAttribute(32, "x2", "0");
+            b.AddAttribute(33, "y2", "1");
+        }
+        foreach (var (at, color, strength) in (ReadOnlySpan<(string, ChartColor, double)>)[("0", fill, opacity), ("1", gradient.To, gradient.Opacity)])
+        {
+            b.OpenElement(34, "stop");
+            b.AddAttribute(35, "offset", at);
+            b.AddAttribute(36, "data-color", PlotPaint.Token(color));
+            b.AddAttribute(37, "stop-color", PlotPaint.Css(color));
+            b.AddAttribute(38, "stop-opacity", N(strength));
+            b.CloseElement();
+        }
+        b.CloseElement();
+    }
+
+    private static string PatternId(string id, ChartColor color, int texture) => $"{id}-{Name(color)}-t{texture}";
+
+    private static string GradientId(string id, ChartColor fill, double opacity, ChartGradient gradient) =>
+        $"{id}-{Name(fill)}-{(int)Math.Round(opacity * 1000)}-{Name(gradient.To)}-{(int)Math.Round(gradient.Opacity * 1000)}-{(gradient.Across ? "x" : "y")}";
+
+    private static string Name(ChartColor color) => color.Value.TrimStart('#') + (color.Strength < 1 ? "-" + (int)Math.Round(color.Strength * 1000) : "");
 
     private static string N(double value) => ChartPath.Number(value);
 }
