@@ -2,7 +2,7 @@
 
 Every kind of chart that Klyroo.Charts draws, with its code. Pick a theme and the whole page follows.
 
-Each chart is a Razor component with its own sample data: open its code, copy it in a page of your app and replace the rows. The colors are names of the theme (`chart-1`, `success`), never fixed values, so a chart follows the palettes that your app gives to Klyroo.UI, in light and dark mode. The [guides](guides.md) explain each option.
+Each chart is a Razor component with its own sample data: open its code, copy it in a page of your app and replace the rows. The colors are names of the theme (`chart-1`, `success`), never fixed values, so a chart follows the palettes that your app gives to Klyroo.UI, in light and dark mode. The [options of the marks](mark-options.md) and the [options of the chart](chart-options.md) are drawn the same way.
 
 To share [the page](https://charts.klyroo.xyz/examples/) in a theme, add the name of the theme to its address: `?theme=ocean`.
 
