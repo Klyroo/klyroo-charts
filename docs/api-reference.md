@@ -4,7 +4,7 @@
 
 ## Klyroo.Charts.Core
 
-Static classes and extensions (3) · Classes (2) · Records (44) · Structs (6) · Enums (10)
+Static classes and extensions (3) · Classes (2) · Records (44) · Structs (6) · Enums (11)
 
 ### Static classes and extensions
 
@@ -129,6 +129,7 @@ The surface under values, or between two values. Created by `Mark.AreaY`.
 | `From` (init) | `Func<T, ChartValue>?` | The lower edge, for a surface between two values: a range, a margin of error. Without it the surface starts at zero. |
 | `Line` (init) | `bool` | Whether to draw a line along the upper edge. |
 | `Opacity` (init) | `double` | The opacity of the surface at its top, from 0 to 1. By default 0.35, and 0.9 for series stacked on one another, which nothing shows through. |
+| `TimeGap` (init) | `TimeSpan?` | Break the path when consecutive time coordinates are farther apart than this interval. |
 
 #### `BarMark<T>`
 
@@ -708,6 +709,7 @@ Values joined by a line, one line per series. Created by `Mark.LineY`.
 | `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps of the line. By default a line is solid, unless the chart has `ChartColorScale.Patterns`: each series then has its own dash, and an empty list keeps this one solid. |
 | `Points` (init) | `bool` | Whether to draw a symbol on each value. |
 | `Sort` (init) | `bool` | Whether the values are joined in the order of the x axis. Turn it off to join them in the order of the rows: a path between two measures over time. |
+| `TimeGap` (init) | `TimeSpan?` | Break the path when consecutive time coordinates are farther apart than this interval. |
 | `Width` (init) | `double` | The width of the line in pixels. |
 
 #### `LinkMark<T>`
@@ -1067,11 +1069,60 @@ What a step of a waterfall does.
 | `Decrease` | Takes from the running total. |
 | `Total` | The final total. |
 
+#### `KlyChartTable`
+
+`Klyroo.Charts` · enum
+
+Where the table with the chart's data goes.
+
+| Value | Description |
+| :--- | :--- |
+| `Hidden` | Visually hidden, still read by assistive technology. |
+| `Visible` | Shown under the chart. |
+| `Toggle` | Behind a disclosure under the chart. |
+
 ## Klyroo.Charts
 
-Components (1) · Static classes and extensions (1) · Classes (1) · Records (1)
+Components (2) · Static classes and extensions (1) · Classes (1) · Records (5) · Enums (3)
 
 ### Components
+
+#### `KlyChart<TItem, TIndex>`
+
+`Klyroo.Charts` · component · inherits `ComponentBase`
+
+Compiles typed rows and series into a plot definition.
+
+| Parameter | Type | Description |
+| :--- | :--- | :--- |
+| `AdditionalAttributes` | `IReadOnlyDictionary<string, object>?` | Extra wrapper attributes. |
+| `AriaLabel` | `string?` | Accessible name. |
+| `Categories` | `IReadOnlyList<KlyChartCategory<TItem>>` | Series to draw. |
+| `Center` | `RenderFragment?` | Content inside the donut. |
+| `Class` | `string?` | Wrapper classes. |
+| `Colors` | `IReadOnlyList<KlyColor>?` | Series palette. |
+| `Culture` | `CultureInfo?` | Formatting culture. |
+| `Curve` | `KlyChartCurve` | Interpolation for lines and areas. |
+| `Data` | `IReadOnlyList<TItem>` | Input rows in display order. |
+| `Format` | `Func<double, string>?` | Formats axis values. |
+| `Height` | `int` | Plot height in pixels. |
+| `Horizontal` | `bool` | Draw bars horizontally. |
+| `Index` | `Func<TItem, TIndex>` | Reads the index of a row. |
+| `IndexReferences` | `IReadOnlyList<KlyChartIndexReference<TIndex>>?` | Index guides. |
+| `IndexScale` | `KlyChartIndexScale?` | How to interpret row indices. |
+| `Legend` | `bool?` | Show a legend. |
+| `OnSelect` | `EventCallback<KlyChartSelectEventArgs<TItem, TIndex>>` | Raised when a row is picked. |
+| `Points` | `bool` | Show markers on lines. |
+| `References` | `IReadOnlyList<KlyChartReference>?` | Value guides. |
+| `ShowLabels` | `bool` | Label each value in the plot. |
+| `Stacked` | `bool` | Stack bars or areas. |
+| `Table` | `KlyChartTable` | Data table visibility. |
+| `Thickness` | `int` | Donut ring thickness in pixels. |
+| `TimeGap` | `TimeSpan?` | Break a time series across longer intervals. |
+| `Type` | `KlyChartType` | Chart preset. |
+| `Width` | `int` | Plot width in pixels. |
+| `XLabel` | `string?` | Index axis title. |
+| `YLabel` | `string?` | Value axis title. |
 
 #### `KlyPlot`
 
@@ -1124,6 +1175,82 @@ Options of Klyroo.Charts, set with `services.AddKlyrooCharts(options => ...)`. I
 
 ### Records
 
+#### `KlyChartCategory<TItem>`
+
+`Klyroo.Charts` · record
+
+One series of a chart: where its value comes from in a row, and how it is named and colored.
+
+| Constructor | Description |
+| :--- | :--- |
+| `KlyChartCategory<TItem>(string Key, Func<TItem, double?> Value)` | One series of a chart: where its value comes from in a row, and how it is named and colored. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Color` (init) | `KlyColor?` | The color of the series, through the `--kly-color` tokens. Defaults to the chart's palette, in order. |
+| `Key` (init) | `string` | Identifies the series. Also its name when there is no `KlyChartCategory.Label`. |
+| `Label` (init) | `string?` | The name shown in the legend, the tooltip and the table. Defaults to `KlyChartCategory.Key`. |
+| `OverlayLine` (init) | `bool` | Draw this series as a line over a vertical bar chart. |
+| `Size` (init) | `Func<TItem, double?>?` | Opt-in, for `KlyChartType.Scatter`: a third measure of the row that sets the area of its mark (a bubble chart). The largest size of the chart gets the largest bubble and the area grows with the size, so a size twice as large looks twice as large; a missing, zero or negative size gets the smallest mark. The tooltip and the table show it. Other chart types ignore it. |
+| `Value` (init) | `Func<TItem, double?>` | The value of the series in a row. `null` leaves a gap. |
+
+#### `KlyChartIndexReference<TIndex>`
+
+`Klyroo.Charts` · record
+
+A reference line or band on the index axis of a `KlyChart` (`IndexReferences`): a release date, a weekend, an incident. On an axis placed by value (`IndexScale`, or a scatter chart) it stands at its value and the axis stretches to include it; on a category axis it stands at the row whose index equals it (a band covers the rows from one to the other), and one that matches no row is left out.
+
+| Constructor | Description |
+| :--- | :--- |
+| `KlyChartIndexReference<TIndex>(TIndex at, string? label = null)` | A line at an index. |
+| `KlyChartIndexReference<TIndex>(TIndex from, TIndex to, string? label = null)` | A band from one index to another. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Color` (init) | `KlyColor?` | The color of the line or band, through the `--kly-color` tokens. Defaults to neutral. |
+| `From` (init) | `TIndex` | The index of a line, or one end of a band. |
+| `IsBand` (init) | `bool` | Whether it is a band from `KlyChartIndexReference.From` to `KlyChartIndexReference.To` rather than a line. |
+| `Label` (init) | `string?` | The text beside the line or in the band, and its name in the description of the chart. Without it, the chart calls it a reference. |
+| `To` (init) | `TIndex` | The index of a line, or the other end of a band. |
+
+#### `KlyChartReference`
+
+`Klyroo.Charts` · record
+
+A reference line or band on the value axis of a `KlyChart` (`References`): a target, a threshold, a normal range. It is drawn across the plot behind the series (a band) or over them (a line, dashed), with its label at the end, the value axis stretches to include it, and the chart describes it to a screen reader and in the caption of its data table.
+
+| Constructor | Description |
+| :--- | :--- |
+| `KlyChartReference(double value, string? label = null)` | A line at a value. |
+| `KlyChartReference(double from, double to, string? label = null)` | A band from one value to another. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Color` (init) | `KlyColor?` | The color of the line or band, through the `--kly-color` tokens. Defaults to neutral. |
+| `From` (init) | `double` | The value of a line, or one end of a band. |
+| `IsBand` (init) | `bool` | Whether it is a band from `KlyChartReference.From` to `KlyChartReference.To` rather than a line. |
+| `Label` (init) | `string?` | The text beside the line or in the band, and its name in the description of the chart. Without it, the chart calls it a reference. |
+| `To` (init) | `double` | The value of a line, or the other end of a band. |
+
+#### `KlyChartSelectEventArgs<TItem, TIndex>`
+
+`Klyroo.Charts` · record
+
+What `KlyChart` reports: the row of the bar, point or slice that was clicked or chosen with Enter or Space.
+
+| Constructor | Description |
+| :--- | :--- |
+| `KlyChartSelectEventArgs<TItem, TIndex>(int Row, TIndex Index, string? SeriesKey, int SeriesIndex, double? Value, TItem Item)` | What `KlyChart` reports: the row of the bar, point or slice that was clicked or chosen with Enter or Space. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Index` (init) | `TIndex` | The value of the row on the x axis (`KlyChart.Index`): a date, a number, a label. The label of the slice with a donut. |
+| `Item` (init) | `TItem` | The row of `KlyChart.Data`. |
+| `Row` (init) | `int` | The position of the row in `KlyChart.Data`. |
+| `SeriesIndex` (init) | `int` | The position of that series in `KlyChart.Categories`, or -1 when the chart has none or the pick named none. |
+| `SeriesKey` (init) | `string?` | The `KlyChartCategory.Key` of the series that was picked (the only category of a donut or of a chart with one series), or null when the chart has none or the pick named none (the keyboard on a chart with several series: the handler chooses from `Item`). |
+| `Value` (init) | `double?` | The value of that series in the row, or null for a gap or when no series was named. |
+
 #### `KlyPlotUi`
 
 `Klyroo.Charts` · record
@@ -1161,3 +1288,44 @@ Per-instance classes of the slots of `KlyPlot`, merged after the theme and the a
 | `TooltipTitle` (init) | `string?` | Classes merged into the `tooltipTitle` slot. |
 | `TooltipValue` (init) | `string?` | Classes merged into the `tooltipValue` slot. |
 | `Tr` (init) | `string?` | Classes merged into the `tr` slot. |
+
+### Enums
+
+#### `KlyChartCurve`
+
+`Klyroo.Charts` · enum
+
+The shape of the line between values of a line or area chart.
+
+| Value | Description |
+| :--- | :--- |
+| `Linear` | Straight segments between values. |
+| `Monotone` | A smooth curve that never overshoots the values. |
+| `Step` | The line holds each value until the next one, with right angles. |
+
+#### `KlyChartIndexScale`
+
+`Klyroo.Charts` · enum
+
+How `KlyChart` places its rows along the index axis (`IndexScale`).
+
+| Value | Description |
+| :--- | :--- |
+| `Category` | One even slot per row, in the order of the data, each labeled with its index: the chart of a list of categories. |
+| `Linear` | Each row at its number (an index of a built-in numeric type) on a linear scale rounded out to nice ticks. Rows are joined from the lowest index to the highest, whatever their order in the data. |
+| `Time` | Each row at its date and time (an index of type `DateTime`, `DateTimeOffset` or `DateOnly`, nullable or not) on a time scale: a missing day leaves a wider gap, and the ticks fall on whole minutes, hours, days, weeks, months or years labeled for the culture of the chart. Rows are joined from the earliest to the latest, whatever their order in the data. |
+
+#### `KlyChartType`
+
+`Klyroo.Charts` · enum
+
+The kind of chart `KlyChart` draws.
+
+| Value | Description |
+| :--- | :--- |
+| `Line` | Values joined by a line. |
+| `Area` | Values joined by a line with the area under it filled. |
+| `Bar` | One bar per value, vertical or, with `Horizontal`, horizontal. |
+| `Donut` | One slice per row, sized by the first category. |
+| `Funnel` | One horizontal bar per row, sized by the first category relative to the largest one, with the share kept from the previous step: a conversion funnel. Rows are the steps in order. |
+| `Scatter` | One mark per value, at the index of its row across and at the value up: the relation between two measures. The index is placed by its number or its date (`IndexScale` defaults to `KlyChartIndexScale.Linear` or `KlyChartIndexScale.Time` for it), the value axis fits the values without starting at zero, and a category with a `KlyChartCategory.Size` draws bubbles. Every mark can be reached with the pointer and the arrow keys. |
