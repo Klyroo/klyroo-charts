@@ -13,7 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.
-- Two pages draw every option beside its other values, 96 examples with their code: [options of the marks](https://charts.klyroo.xyz/mark-options/) and [options of the chart](https://charts.klyroo.xyz/chart-options/). The [documentation](https://charts.klyroo.xyz/documentation/) opens on all the charts, and each guide shows what it draws.
+- Two pages draw every option beside its other values, 97 examples with their code: [options of the marks](https://charts.klyroo.xyz/mark-options/) and [options of the chart](https://charts.klyroo.xyz/chart-options/). The [documentation](https://charts.klyroo.xyz/documentation/) opens on all the charts, and each guide shows what it draws.
 - `KlyPlot.Animate`: the marks draw themselves in when the chart appears, unless the reader asks their system for less motion.
 - `ChartStyle.Gradient` and `ChartGradient`, for a shape that fades or goes from one color to another.
 - `AreaMark.Fade`: a surface alone fades toward its axis. `false` keeps one tone.

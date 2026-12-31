@@ -26,6 +26,9 @@ demo:
 
 nav:
 # BEGIN generated components navigation
+  - group: All components
+    pages:
+      - components/chart
 # END generated components navigation
   - page: examples
     navTitle: Chart examples
