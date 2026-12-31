@@ -55,6 +55,8 @@ All the marks of a chart share two axes and one set of colors. Each mark says wh
 
 A chart has one y axis until a mark asks for the second one with `Axis = ChartYAxis.Secondary`. `Y2` describes it, and it is drawn on the right without a grid. Each y axis has its own scale, and all the marks share the x axis. Use it for two units over the same x, and with care: two scales side by side suggest a relation that depends only on how they were stretched. Two charts, or normalized values, are often easier to read.
 
+`FacetBy` of a mark cuts a chart in panels, one per value of a field. It stays one chart: one set of colors, one legend, one table, and axes that the panels share unless `Facet` says otherwise.
+
 Text widths are estimated, slightly wide, because the server has no font. Labels that would overlap are tilted, thinned out or shortened.
 
 `Margin` of a definition is a `ChartMargin`: set a side to line several charts up, and leave the others to be measured. `Color` is a `ChartColorScale`: it gives colors to the series, or along a range of numbers.
@@ -64,6 +66,7 @@ Text widths are estimated, slightly wide, because the server has no font. Labels
 You read a scene in a test, in an export, or in a renderer of your own. `Render` takes a size and, when they matter, `ChartRenderOptions`: the culture, the words the chart writes and the series to leave out.
 
 - `Layers`: each `ChartLayer` holds shapes drawn together, and its `ChartLayerKind` says whether they are the grid, a mark or an axis. A shape is a `ChartNode`: a text, or a `ChartShapeNode` with a style. An outline is a `ChartPath`, made of `ChartPathStep` values whose `ChartPathVerb` is a move, a line, a curve or a close.
+- `Panels`: a `ChartPanel` per plot, with its title and its sides. A chart that is not cut has one. A layer, a point and a group say which panel they are in with `Panel`.
 - `Groups`: each `ChartFocusGroup` is a tooltip, with a `ChartTooltipRow` per line and its text as one sentence. Its `ChartPoint` values have the place, the color and the row of your data, and a `ChartField` for each other thing the tooltip says.
 - `Legend`: a `ChartLegendItem` per series, whose `ChartLegendShape` is a line, a filled square, a symbol, a disc for bubbles or a tint. A chart colored by numbers has a `ChartColorLegend` in `ColorLegend` instead.
 - `Table`: a `ChartTable`. `Rows` are the texts, and `Values` the numbers and dates they were written from, for an export.

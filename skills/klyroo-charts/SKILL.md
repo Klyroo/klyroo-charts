@@ -9,6 +9,7 @@ description: Composable charts for .NET, Blazor and .NET MAUI with Klyroo.Charts
 - Setup: `AddKlyrooCharts()`, `@using Klyroo.Charts`, and `_content/Klyroo.Charts/klyroo-charts.css` after the Klyroo.UI stylesheets.
 - A chart is `new ChartDefinition { Marks = [...], X = new() {...}, Y = new() {...}, Color = new() {...} }`. Marks come from the `Mark` factory (`LineY`, `AreaY`, `BarY`, `BarX`, `Dot`, `RectY`, `Rect`, `Cell`, `BoxY`, `BoxX`, `RuleY`, `RuleX`, `BandY`, `BandX`, `Link`, `Text`, `Pie`, `Radar`, `Treemap`, `Sankey`, `Custom`) and take their options with `with { ColorBy = ..., Label = ..., Arrange = ... }`. The order of the marks is the paint order.
 - Two units over one x: `Axis = ChartYAxis.Secondary` on a mark, and `Y2 = new() { Label = ... }` on the definition. Avoid it for two measures in the same unit.
+- Small multiples: `FacetBy = r => r.Country` on a mark, and `Facet = new() { Columns = 3, SharedY = true, Label = "Country" }` on the definition. A mark without `FacetBy` is in every panel. Do not draw one `KlyPlot` per value.
 - `BarX` takes the value first, then the category. Bars and areas with `ColorBy` stack unless `Arrange` says otherwise.
 - Hold the definition in a field: an instance created in the markup is laid out again on every render. Replace it to change the data.
 - Colors are tokens (`"chart-1"`, `"primary"`, `"warning"`) or `"#rrggbb"`. Anything else throws. The chart picks a vivid tone of each token by itself: do not lighten or darken them.

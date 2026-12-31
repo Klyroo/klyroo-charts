@@ -135,6 +135,37 @@ public sealed record ChartColorScale
     public string? Format { get; init; }
 }
 
+/// <summary>
+/// How a chart is cut in panels, one per value of a field: small multiples. A mark says which field with <see cref="ChartMark{T}.FacetBy"/>, and a mark that says none, such as a
+/// target, is drawn in every panel.
+/// </summary>
+public sealed record ChartFacet
+{
+    /// <summary>How many panels there are side by side. By default, as many as give each panel a good shape for the size of the chart.</summary>
+    public int? Columns { get; init; }
+
+    /// <summary>The panels in order. One with no data keeps its place, and one that is not listed is left out. Without it: texts in the order of the data, numbers and dates in ascending order.</summary>
+    public IReadOnlyList<ChartValue>? Domain { get; init; }
+
+    /// <summary>Whether every panel has the same x axis (<see langword="true"/> by default), so that a position means the same in all of them. Turn it off to fit each panel to its own values.</summary>
+    public bool SharedX { get; init; } = true;
+
+    /// <summary>Whether every panel has the same y axes (<see langword="true"/> by default), so that a height means the same in all of them. Turn it off to fit each panel to its own values.</summary>
+    public bool SharedY { get; init; } = true;
+
+    /// <summary>What the panels stand for, in the data table.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>A .NET format string for the titles of the panels.</summary>
+    public string? Format { get; init; }
+
+    /// <summary>Writes the titles in place of <see cref="Format"/>. It receives the culture of the chart.</summary>
+    public Func<ChartValue, CultureInfo, string>? Formatter { get; init; }
+
+    // A number that names a panel (a year) has no thousands separator.
+    internal string Text(ChartValue value, CultureInfo culture) => Formatter is { } write ? write(value, culture) : value.ToText(Format ?? (value.Kind == ChartValueKind.Number ? "0.###" : null), culture);
+}
+
 /// <summary>The space around the plot, in pixels. A side that is not set is measured from the labels it has to hold.</summary>
 public sealed record ChartMargin
 {
@@ -177,6 +208,9 @@ public sealed record ChartDefinition
     /// It is only drawn when a mark uses it, and has no grid by default.
     /// </summary>
     public ChartAxis Y2 { get; init; } = new();
+
+    /// <summary>How the panels are laid out when a mark has a <see cref="ChartMark{T}.FacetBy"/>.</summary>
+    public ChartFacet Facet { get; init; } = new();
 
     /// <summary>The colors.</summary>
     public ChartColorScale Color { get; init; } = new();
@@ -256,6 +290,14 @@ public sealed record ChartTexts
     public string SecondarySeries { get; init; } = "{0} (right axis)";
     /// <summary>The series read on the right axis, in the description. {0} their names.</summary>
     public string SecondaryAxis { get; init; } = "On the right axis: {0}.";
+    /// <summary>The panels of a chart cut with <see cref="ChartMark{T}.FacetBy"/>, in the description. {0} how many, {1} their titles.</summary>
+    public string Panels { get; init; } = "Panels ({0}): {1}.";
+    /// <summary>The header of the column of the panels in the data table when <see cref="ChartFacet.Label"/> is not set.</summary>
+    public string Panel { get; init; } = "Panel";
+    /// <summary>How the arrow keys move between panels, for a screen reader.</summary>
+    public string PanelHint { get; init; } = "The up and down arrow keys move between panels.";
+    /// <summary>The same in a chart read from top to bottom, such as one of horizontal bars.</summary>
+    public string PanelHintRows { get; init; } = "The left and right arrow keys move between panels.";
     /// <summary>The header of the first column of the data table when the axis has no label.</summary>
     public string Category { get; init; } = "Category";
     /// <summary>The name of the values when neither the axis nor a series names them.</summary>

@@ -28,7 +28,6 @@ An axis was given a scale that cannot place its values, such as texts on `ChartS
 
 - Zooming, panning and brushing.
 - Drawing on a canvas or with WebGL in the browser. Reduce large data instead: see [Large data](guides.md#large-data).
-- Facets (small multiples). Loop over the groups and draw a chart for each, with the same `Min` and `Max`.
 - Animation between two states of the data (`Animate` is an entrance), maps and force-directed graphs.
 - PNG or PDF export. `ChartSvg` writes an SVG that other tools convert.
 - A keyboard in the native package: a screen reader has the description and the table.

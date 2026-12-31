@@ -294,7 +294,32 @@ var chart = new ChartDefinition
 
 The legend, the description and the table say which series is on the right axis. An axis that a single series is read on has its texts in the color of that series. A `Mark.RuleY` takes `Axis` too, for a target in the second unit.
 
-Two scales side by side suggest a relation that depends on how each one is stretched. For two measures in the same unit keep one axis, and for more than two draw [a panel for each](concepts.md#scales).
+Two scales side by side suggest a relation that depends on how each one is stretched. For two measures in the same unit keep one axis, and for more than two draw [a panel for each](#draw-a-panel-for-each-value).
+
+### Draw a panel for each value
+
+Seven lines in one plot cross each other. Seven small plots, side by side, compare at a glance. `FacetBy` of a mark cuts the chart in one panel per value of a field:
+
+```csharp
+var chart = new ChartDefinition
+{
+    Marks =
+    [
+        Mark.LineY(usage, u => u.Month, u => u.Energy) with { FacetBy = u => u.Country },
+        Mark.RuleY(50, "Goal"),
+    ],
+    Facet = new() { Label = "Country" },
+};
+```
+
+A mark without `FacetBy`, here the goal, is in every panel. `Facet` lays them out:
+
+- `Columns` sets how many are side by side. Without it the chart picks a number for its size, so a phone gets fewer. Give a chart with many panels a larger `Height`.
+- `Domain` lists the panels in your order. A value without data keeps an empty panel.
+- `SharedX` and `SharedY` are on: the same height means the same value everywhere, and the labels are written once, at the edge. `SharedY = false` fits each panel to its own values, to compare shapes and not amounts.
+- `Label` names the field in the data table, and `Format` or `Formatter` writes the titles.
+
+The colors, the legend and the tooltip work as in one plot. The left and right arrow keys go through the values, and up and down go to the same place of the next panel. In a chart of horizontal bars it is the other way round.
 
 ### Format values
 

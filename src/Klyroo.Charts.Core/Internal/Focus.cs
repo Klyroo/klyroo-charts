@@ -3,7 +3,22 @@ namespace Klyroo.Charts.Internal;
 internal static class Focus
 {
     /// <summary>The values by tooltip, from left to right (or top to bottom by row), then in the order they are drawn.</summary>
-    public static List<ChartFocusGroup> Groups(List<ChartPoint> points, ChartFocus focus)
+    public static List<ChartFocusGroup> Groups(List<ChartPoint> points, ChartFocus focus, IReadOnlyList<ChartPanel> panels)
+    {
+        if (!Cut(panels)) return Groups(points, focus);
+        // Panel after panel. The title says which one, since the keyboard goes from one to the next.
+        return points.GroupBy(p => p.Panel).OrderBy(g => g.Key)
+            .SelectMany(g => Groups(g.ToList(), focus).Select(own => own with { Title = Within(panels[g.Key].Title, own.Title) }))
+            .ToList();
+    }
+
+    /// <summary>Whether the chart is cut, even in a single panel: a filter can leave one.</summary>
+    public static bool Cut(IReadOnlyList<ChartPanel> panels) => !panels[0].Value.IsNone;
+
+    /// <summary>A name with that of its panel before it.</summary>
+    public static string Within(string panel, string name) => panel.Length == 0 ? name : name.Length == 0 ? panel : $"{panel} · {name}";
+
+    private static List<ChartFocusGroup> Groups(List<ChartPoint> points, ChartFocus focus)
     {
         if (focus == ChartFocus.None) return [];
         if (focus is ChartFocus.X or ChartFocus.Y)
@@ -39,7 +54,7 @@ internal static class Focus
     // A line over an area of the same rows says the same thing twice: the tooltip and the table keep the first.
     public static List<ChartPoint> Distinct(IEnumerable<ChartPoint> points)
     {
-        var seen = new HashSet<(string, string?, string, string, ChartYAxis)>();
-        return points.Where(p => p.Across is not null || seen.Add((p.Title, p.Series, p.Label, p.Value, p.Axis))).ToList();
+        var seen = new HashSet<(int, string, string?, string, string, ChartYAxis)>();
+        return points.Where(p => p.Across is not null || seen.Add((p.Panel, p.Title, p.Series, p.Label, p.Value, p.Axis))).ToList();
     }
 }

@@ -56,9 +56,9 @@ internal sealed class PlotTable : IComponent
             b.AddAttribute(14, "class", slots["tr"]);
             for (var c = 0; c < row.Count; c++)
             {
-                b.OpenElement(15, c == 0 ? "th" : "td");
-                if (c == 0) b.AddAttribute(16, "scope", "row");
-                b.AddAttribute(17, "class", slots[c == 0 ? "th" : "td"]);
+                b.OpenElement(15, c < table.RowHeaders ? "th" : "td");
+                if (c < table.RowHeaders) b.AddAttribute(16, "scope", "row");
+                b.AddAttribute(17, "class", slots[c < table.RowHeaders ? "th" : "td"]);
                 b.AddContent(18, row[c]);
                 b.CloseElement();
             }

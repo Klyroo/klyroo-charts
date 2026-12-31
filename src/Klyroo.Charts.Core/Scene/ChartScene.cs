@@ -110,7 +110,30 @@ public enum ChartLayerKind
 /// <param name="Name">A name for tests and styles: the id of the mark, or its kind.</param>
 /// <param name="Clip">Whether the shapes are cut at the edges of the plot.</param>
 /// <param name="Nodes">The shapes in paint order.</param>
-public sealed record ChartLayer(ChartLayerKind Kind, string Name, bool Clip, IReadOnlyList<ChartNode> Nodes);
+public sealed record ChartLayer(ChartLayerKind Kind, string Name, bool Clip, IReadOnlyList<ChartNode> Nodes)
+{
+    /// <summary>The position in <see cref="ChartScene.Panels"/> of the panel whose edges cut the shapes.</summary>
+    public int Panel { get; init; }
+}
+
+/// <summary>A plot of the scene: the whole of it, or the part of one value when the chart is cut with <see cref="ChartMark{T}.FacetBy"/>.</summary>
+/// <param name="Title">The title over the panel, empty for a chart that is not cut.</param>
+/// <param name="Value">The value the panel stands for, or no value.</param>
+/// <param name="Left">The left side of the plot.</param>
+/// <param name="Top">The top side of the plot.</param>
+/// <param name="Right">The right side of the plot.</param>
+/// <param name="Bottom">The bottom side of the plot.</param>
+public sealed record ChartPanel(string Title, ChartValue Value, double Left, double Top, double Right, double Bottom)
+{
+    // How far a shape can go past the sides before it is cut: a dot on the edge stays whole, and does not reach the next panel.
+    internal double Bleed { get; init; }
+
+    internal double DistanceTo(double x, double y)
+    {
+        double dx = Math.Max(0, Math.Max(Left - x, x - Right)), dy = Math.Max(0, Math.Max(Top - y, y - Bottom));
+        return dx * dx + dy * dy;
+    }
+}
 
 /// <summary>A name and its value, in a tooltip or a table.</summary>
 /// <param name="Label">The name, which can be empty.</param>
@@ -126,6 +149,8 @@ public sealed record ChartPoint
 {
     /// <summary>The position in <see cref="ChartScene.Points"/>.</summary>
     public int Index { get; internal init; }
+    /// <summary>The position in <see cref="ChartScene.Panels"/> of the panel the value is in.</summary>
+    public int Panel { get; internal init; }
     /// <summary>The x of the value.</summary>
     public double X { get; init; }
     /// <summary>The y of the value.</summary>
@@ -170,6 +195,9 @@ public sealed record ChartPoint
 /// <param name="Rows">The lines of the tooltip, one per value, or the fields of a single item. The color is that of the value.</param>
 public sealed record ChartFocusGroup(string Title, double X, double Y, IReadOnlyList<ChartPoint> Points, IReadOnlyList<ChartTooltipRow> Rows)
 {
+    /// <summary>The position in <see cref="ChartScene.Panels"/> of the panel the values are in.</summary>
+    public int Panel => Points.Count == 0 ? 0 : Points[0].Panel;
+
     /// <summary>The tooltip as one sentence, for a screen reader.</summary>
     public string Text => (Title.Length > 0 && Rows.Count > 0 ? Title + ": " : Title) + string.Join(", ", Rows.Select(r => r.Label.Length > 0 ? r.Label + " " + r.Value : r.Value));
 }
@@ -229,9 +257,12 @@ public sealed record ChartColorLegend(string? Label, string Min, string Max, IRe
 
 /// <summary>The data of a chart as a table, which every renderer offers beside the drawing.</summary>
 /// <param name="Headers">The header of each column.</param>
-/// <param name="Rows">The cells of each row. The first one names the row.</param>
+/// <param name="Rows">The cells of each row. The first ones name the row: see <see cref="RowHeaders"/>.</param>
 public sealed record ChartTable(IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows)
 {
+    /// <summary>How many cells at the start of a row name it: one, or two when the first is a panel.</summary>
+    public int RowHeaders { get; init; } = 1;
+
     /// <summary>
     /// The cells of <see cref="Rows"/> before they are written: a number, a date, or the text itself when the cell has no single value (a range, a share). Use it to export
     /// or to sort the data, where <see cref="Rows"/> holds rounded texts in the culture of the chart.
@@ -254,6 +285,8 @@ public sealed record ChartScene
     public double PlotRight { get; init; }
     /// <summary>The bottom side of the plot.</summary>
     public double PlotBottom { get; init; }
+    /// <summary>The plots, in reading order: one, or one per value of <see cref="ChartMark{T}.FacetBy"/>. <see cref="PlotLeft"/> and the other sides are around all of them.</summary>
+    public IReadOnlyList<ChartPanel> Panels { get; init; } = [];
     /// <summary>The layers in paint order.</summary>
     public IReadOnlyList<ChartLayer> Layers { get; init; } = [];
     /// <summary>The values the reader can reach.</summary>
@@ -281,11 +314,14 @@ public sealed record ChartScene
     public int GroupAt(double x, double y, double reach = 40)
     {
         if (Groups.Count == 0 || x < 0 || y < 0 || x > Width || y > Height) return -1;
+        // Only the panel under the position answers, or the closest one between two.
+        var panel = Panels.Count > 1 ? PanelAt(x, y) : -1;
         var best = -1;
         var distance = double.MaxValue;
         for (var g = Groups.Count - 1; g >= 0; g--)
         {
             var group = Groups[g];
+            if (panel >= 0 && group.Panel != panel) continue;
             double d;
             if (Focus == ChartFocus.X) d = Math.Abs(group.X - x);
             else if (Focus == ChartFocus.Y) d = Math.Abs(group.Y - y);
@@ -298,6 +334,20 @@ public sealed record ChartScene
             }
         }
         return Focus == ChartFocus.Nearest && distance > reach ? -1 : best;
+    }
+
+    /// <summary>The panel at a position, or the closest one.</summary>
+    /// <param name="x">The x in the scene.</param>
+    /// <param name="y">The y in the scene.</param>
+    /// <returns>The position in <see cref="Panels"/>.</returns>
+    public int PanelAt(double x, double y)
+    {
+        var best = 0;
+        for (var i = 1; i < Panels.Count; i++)
+        {
+            if (Panels[i].DistanceTo(x, y) < Panels[best].DistanceTo(x, y)) best = i;
+        }
+        return best;
     }
 
     /// <summary>The value of a group nearest to a position: the bar or the slice under it, else the closest value.</summary>

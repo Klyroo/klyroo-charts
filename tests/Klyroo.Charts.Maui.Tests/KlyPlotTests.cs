@@ -129,6 +129,25 @@ public class KlyPlotTests
     }
 
     [Fact]
+    public void Panels_are_drawn_with_their_titles_each_cut_at_its_own_edges()
+    {
+        var plot = new KlyPlot { Definition = new() { Marks = [Mark.LineY(Rows, r => r.Month, r => r.Value) with { FacetBy = r => r.Site }], Facet = new() { Columns = 2 } }, Table = KlyChartTable.Visible };
+        var canvas = new RecordingCanvas();
+        plot.Canvas.Draw(canvas, new RectF(0, 0, 400, 300));
+        Assert.Contains("A", canvas.Written);
+        Assert.Contains("B", canvas.Written);
+        var scene = plot.Canvas.SceneFor(400, 300);
+        Assert.Equal(2, canvas.Clips.Count);
+        Assert.True(canvas.Clips[0].Right < scene.Panels[1].Left);
+        Assert.True(canvas.Clips[1].Left > scene.Panels[0].Right);
+        Assert.Equal(["Panel", "Category", "Value", "A", "Jan", "10"], Texts(plot.TableHost).Take(6));
+        // A touch in the second panel answers with its values.
+        plot.Canvas.Touch([new((float)scene.Panels[1].Left + 3, 100)], false);
+        Assert.Equal("B · Jan", scene.Groups[plot.Canvas.Active].Title);
+        plot.Canvas.Draw(new RecordingCanvas(), new RectF(0, 0, 400, 300));
+    }
+
+    [Fact]
     public void Every_kind_of_mark_draws_on_a_canvas()
     {
         var flows = new[] { ("a", "b", 3.0), ("a", "c", 2.0) };

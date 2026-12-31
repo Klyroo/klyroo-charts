@@ -144,14 +144,26 @@ public class SecondaryAxisTests : BunitContext
     [Fact]
     public void Every_locale_has_its_words()
     {
+        // The words Klyroo.UI does not have: a new one goes in this list and in every set.
+        Func<ChartTexts, string>[] words =
+        [
+            t => t.SecondarySeries, t => t.SecondaryAxis,
+            t => t.Panels, t => t.Panel, t => t.PanelHint, t => t.PanelHintRows,
+        ];
+        // A word that is the same in two languages.
+        string[] same = ["es Panel"];
         var plain = new ChartTexts();
         foreach (var locale in KlyLocales.All)
         {
             Assert.Contains(locale.Code, Internal.PlotWords.Codes);
             if (locale.Code == "en") continue;
             var texts = Internal.PlotWords.Add(plain, locale.Code);
-            Assert.NotEqual(plain.SecondarySeries, texts.SecondarySeries);
-            Assert.Contains("{0}", texts.SecondaryAxis);
+            foreach (var word in words)
+            {
+                string english = word(plain), own = word(texts);
+                Assert.True(english != own || same.Contains($"{locale.Code} {own}"), $"{locale.Code}: {english}");
+                for (var i = 0; i < 4; i++) Assert.Equal(english.Contains($"{{{i}}}", StringComparison.Ordinal), own.Contains($"{{{i}}}", StringComparison.Ordinal));
+            }
         }
     }
 }

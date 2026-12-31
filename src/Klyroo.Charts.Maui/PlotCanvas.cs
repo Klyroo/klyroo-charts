@@ -78,8 +78,9 @@ internal sealed class PlotCanvas : ThemedGraphicsView
         // A bar shows by itself which group it is of: the line is for values on a line or a surface.
         if (!group.Points.Any(p => p.Marker)) return;
         var line = new ChartStyle { Stroke = ChartColor.BorderAccented, StrokeOpacity = 0.7 };
-        if (scene.Focus == ChartFocus.X) PlotPainter.Draw(canvas, new ChartLineNode(group.X, scene.PlotTop, group.X, scene.PlotBottom) { Style = line });
-        if (scene.Focus == ChartFocus.Y) PlotPainter.Draw(canvas, new ChartLineNode(scene.PlotLeft, group.Y, scene.PlotRight, group.Y) { Style = line });
+        var panel = scene.Panels[group.Panel];
+        if (scene.Focus == ChartFocus.X) PlotPainter.Draw(canvas, new ChartLineNode(group.X, panel.Top, group.X, panel.Bottom) { Style = line });
+        if (scene.Focus == ChartFocus.Y) PlotPainter.Draw(canvas, new ChartLineNode(panel.Left, group.Y, panel.Right, group.Y) { Style = line });
         foreach (var point in group.Points.Where(p => p.Marker))
         {
             PlotPainter.Draw(canvas, new ChartPathNode(ChartPath.Symbol(0, point.X, point.Y, 9)) { Style = new() { Fill = point.Color, FillOpacity = 0.2 } });

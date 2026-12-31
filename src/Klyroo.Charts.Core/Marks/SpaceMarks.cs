@@ -106,11 +106,15 @@ public sealed record RadarMark<T> : ChartMark<T>
     /// <summary>The value of the outer ring. Defaults to a round value above the data.</summary>
     public double? Max { get; init; }
 
+    private sealed record Web(List<ChartValue> Spokes, double Highest);
+
     internal override string KindName => "radar";
 
     internal override Action<SceneBuilder> Plan(PlanContext plan)
     {
-        var spokes = new List<ChartValue>();
+        // Beside other panels, the web has the same spokes in all of them, and the same rings when they share the y axis.
+        var whole = plan.Known as Web;
+        var spokes = whole?.Spokes ?? [];
         var rows = new List<(int Spoke, double Value, SeriesLook Look, T Row)>(Rows.Count);
         foreach (var row in Rows)
         {
@@ -126,6 +130,9 @@ public sealed record RadarMark<T> : ChartMark<T>
             }
             if (double.IsFinite(value) && !plan.Colors.Hidden(look.Name)) rows.Add((at, Math.Max(0, value), look, row));
         }
+        var highest = whole is not null && plan.Definition.Facet.SharedY ? whole.Highest : rows.Count == 0 ? 1 : rows.Max(r => r.Value);
+        if (highest <= 0) highest = 1;
+        plan.Found(new Web(spokes, highest));
         return b =>
         {
             if (spokes.Count == 0) return;
@@ -133,8 +140,6 @@ public sealed record RadarMark<T> : ChartMark<T>
             var names = spokes.Select(b.X.Text).ToList();
             var side = Math.Min(names.Max(n => ChartText.Width(n)) + 10, (f.Right - f.Left) * 0.3);
             double cx = (f.Left + f.Right) / 2, cy = (f.Top + f.Bottom) / 2, radius = Math.Max(4, Math.Min((f.Right - f.Left) / 2 - side, (f.Bottom - f.Top) / 2 - 18));
-            var highest = rows.Count == 0 ? 1 : rows.Max(r => r.Value);
-            if (highest <= 0) highest = 1;
             var step = TickMath.Step(highest, 4);
             var max = Max is > 0 ? Max.Value : Math.Ceiling(highest / step - 1e-9) * step;
             (double X, double Y) At(int spoke, double part)
@@ -341,10 +346,10 @@ public sealed record SankeyMark<T> : ChartMark<T>
             flow.To.In.Add(flow);
             flows.Add(flow);
         }
-        var columns = Columns(steps.Values);
         return b =>
         {
             if (flows.Count == 0) return;
+            var columns = Columns(steps.Values);
             var f = b.Frame;
             // The names of the last column are on the left of it, so nothing leaves the plot.
             var last = columns.Count - 1;

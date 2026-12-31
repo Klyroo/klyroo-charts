@@ -175,6 +175,9 @@ public sealed record AreaMark<T> : ChartMark<T>
         }
         // One series has nothing to stack on: its gaps stay gaps.
         var stacked = arrange != ChartArrange.Overlap && (arrange != ChartArrange.Stack || rows.Select(r => r.Look).Distinct().Count() > 1);
+        // Beside other panels, one with a single series looks as they do.
+        stacked = plan.Known as bool? ?? stacked;
+        plan.Found(stacked);
         if (stacked) rows = Stack(rows, arrange);
         if (From is null && arrange != ChartArrange.Center) plan.Y.FromZero = true;
         if (arrange == ChartArrange.Normalize) plan.Y.Format = "P0";

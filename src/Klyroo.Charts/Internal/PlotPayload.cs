@@ -18,11 +18,25 @@ internal static class PlotPayload
             json.WriteStartArray("b");
             foreach (var side in (ReadOnlySpan<double>)[scene.PlotLeft, scene.PlotTop, scene.PlotRight, scene.PlotBottom]) Number(json, side);
             json.WriteEndArray();
+            // The panels, when there are several. Each group then says which one it is in.
+            var cut = scene.Panels.Count > 1;
+            if (cut)
+            {
+                json.WriteStartArray("q");
+                foreach (var panel in scene.Panels)
+                {
+                    json.WriteStartArray();
+                    foreach (var side in (ReadOnlySpan<double>)[panel.Left, panel.Top, panel.Right, panel.Bottom]) Number(json, side);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+            }
             json.WriteStartArray("g");
             foreach (var group in scene.Groups)
             {
                 json.WriteStartObject();
                 json.WriteString("t", group.Title);
+                if (cut) json.WriteNumber("q", group.Panel);
                 Number(json, "x", group.X);
                 Number(json, "y", group.Y);
                 json.WriteStartArray("r");

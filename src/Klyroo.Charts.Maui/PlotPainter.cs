@@ -13,7 +13,11 @@ internal static class PlotPainter
         foreach (var layer in scene.Layers)
         {
             canvas.SaveState();
-            if (layer.Clip) canvas.ClipRectangle((float)scene.PlotLeft, (float)scene.PlotTop, (float)Math.Max(0, scene.PlotRight - scene.PlotLeft), (float)Math.Max(0, scene.PlotBottom - scene.PlotTop));
+            if (layer.Clip)
+            {
+                var (x, y, width, height) = ChartSvg.Cut(scene.Panels[layer.Panel]);
+                canvas.ClipRectangle((float)x, (float)y, (float)width, (float)height);
+            }
             foreach (var node in layer.Nodes)
             {
                 if (bright is not null) canvas.Alpha = node.Point < 0 || bright.Contains(node.Point) ? 1 : 0.5f;

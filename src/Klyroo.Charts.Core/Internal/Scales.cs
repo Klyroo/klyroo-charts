@@ -13,6 +13,12 @@ internal sealed class Domain(ChartAxis axis, string name)
 
     public bool Any => _values.Count > 0;
 
+    /// <summary>The categories in the order of the whole data, when the values come panel by panel.</summary>
+    public Domain? Order { get; init; }
+
+    /// <summary>Where a value comes among those of the axis.</summary>
+    public double Rank(ChartValue value) => value.Kind == ChartValueKind.Category ? _values.IndexOf(value) : value.Number;
+
     /// <summary>A mark needs a width per value: bars, boxes and cells.</summary>
     public bool Bands { get; set; }
     /// <summary>A mark is read from zero.</summary>
@@ -49,7 +55,7 @@ internal sealed class Domain(ChartAxis axis, string name)
         if (kind is ChartScale.Band or ChartScale.Point)
         {
             var categories = axis.Domain is { } fixedOrder ? fixedOrder.Where(v => !v.IsNone).Distinct().ToList()
-                : texts ? _values
+                : texts ? Order is { } order ? _values.OrderBy(order._values.IndexOf).ToList() : _values
                 : _values.Order().ToList();
             return new DiscreteScale(axis, culture, categories, kind == ChartScale.Point, axis.Padding ?? Padding);
         }

@@ -27,6 +27,12 @@ public abstract record ChartMark
 
     internal abstract string KindName { get; }
 
+    /// <summary>The panels the rows ask for, or null for a mark that is in every one.</summary>
+    internal virtual IEnumerable<ChartValue>? Facets => null;
+
+    /// <summary>The mark with the rows of one panel.</summary>
+    internal virtual ChartMark In(ChartValue facet) => this;
+
     /// <summary>Reads the rows, tells the scales what they hold, and returns what draws them once the scales are placed.</summary>
     internal abstract Action<SceneBuilder> Plan(PlanContext plan);
 
@@ -45,10 +51,19 @@ public abstract record ChartMark<T> : ChartMark
     }
 
     /// <summary>The rows.</summary>
-    public IReadOnlyList<T> Rows { get; }
+    public IReadOnlyList<T> Rows { get; private init; }
 
     /// <summary>What splits the rows in series, each with its color. Cells, rectangles and dots also take a number, which picks a color along a scale.</summary>
     public Func<T, ChartValue>? ColorBy { get; init; }
+
+    /// <summary>
+    /// Cuts the chart in panels, one per value, each with the rows that have it: small multiples. <see cref="ChartDefinition.Facet"/> lays them out. A row with no value is left out.
+    /// </summary>
+    public Func<T, ChartValue>? FacetBy { get; init; }
+
+    internal override IEnumerable<ChartValue>? Facets => FacetBy is null ? null : Rows.Select(FacetBy);
+
+    internal override ChartMark In(ChartValue facet) => FacetBy is null ? this : this with { Rows = Rows.Where(r => FacetBy(r) == facet).ToList() };
 
     /// <summary>A text the tooltip adds to a value, such as the name of the item a dot stands for.</summary>
     public Func<T, string?>? Detail { get; init; }

@@ -11,6 +11,7 @@ internal sealed class RecordingCanvas : ICanvas
     public int Shapes { get; private set; }
     public int Texts { get; private set; }
     public List<string> Written { get; } = [];
+    public List<RectF> Clips { get; } = [];
     public int Depth { get; private set; }
 
     public float DisplayScale { get; set; } = 1;
@@ -33,7 +34,11 @@ internal sealed class RecordingCanvas : ICanvas
     public void FillPath(PathF path, WindingMode windingMode) => Shape(path);
     public void ClipPath(PathF path, WindingMode windingMode = WindingMode.NonZero) { }
     public void SubtractFromClip(float x, float y, float width, float height) { }
-    public void ClipRectangle(float x, float y, float width, float height) => Check(x, y, width, height);
+    public void ClipRectangle(float x, float y, float width, float height) 
+    {
+        Check(x, y, width, height);
+        Clips.Add(new(x, y, width, height));
+    }
     public void DrawLine(float x1, float y1, float x2, float y2) => Shape(x1, y1, x2, y2);
     public void DrawArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise, bool closed) => Shape(x, y, width, height);
     public void FillArc(float x, float y, float width, float height, float startAngle, float endAngle, bool clockwise) => Shape(x, y, width, height);

@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
 - [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.
 - Two pages draw every option beside its other values, 97 examples with their code: [options of the marks](https://charts.klyroo.xyz/mark-options/) and [options of the chart](https://charts.klyroo.xyz/chart-options/). The [documentation](https://charts.klyroo.xyz/documentation/) opens on all the charts, and each guide shows what it draws.
 - A second y axis on the right: `Axis = ChartYAxis.Secondary` on a mark, and `ChartDefinition.Y2`. The legend, the tooltip, the table and the description say which series is read on it.
+- Small multiples: `FacetBy` on a mark draws a panel for each value of a field, and `ChartDefinition.Facet` sets the columns, the order, the titles and whether the panels share their axes. The arrow keys, the table and the description know the panels.
+- `ChartScene.Panels` and `PanelAt`, `Panel` on a layer, a point and a group, and `ChartTable.RowHeaders`.
 - `ChartLegendItem.Text` and `Axis`, and `ChartPoint.Axis`.
 - `KlyrooChartsOptions.Texts`, to change the words of every chart.
 - `KlyPlot.Animate`: the marks draw themselves in when the chart appears, unless the reader asks their system for less motion.

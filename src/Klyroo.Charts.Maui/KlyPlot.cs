@@ -147,13 +147,13 @@ public class KlyPlot : VerticalStackLayout
         for (var c = 0; c < scene.Table.Headers.Count; c++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            Cell(grid, 0, c, scene.Table.Headers[c], true);
+            Cell(grid, 0, c, scene.Table.Headers[c], true, scene.Table.RowHeaders);
         }
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (var r = 0; r < scene.Table.Rows.Count; r++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            for (var c = 0; c < scene.Table.Rows[r].Count; c++) Cell(grid, r + 1, c, scene.Table.Rows[r][c], c == 0);
+            for (var c = 0; c < scene.Table.Rows[r].Count; c++) Cell(grid, r + 1, c, scene.Table.Rows[r][c], c < scene.Table.RowHeaders, scene.Table.RowHeaders);
         }
         var border = new Border { StrokeThickness = 1, Margin = new Thickness(0, 8, 0, 0), StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(KlyMauiTheme.Radius) }, Content = new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = grid } };
         border.SetAppTheme<Brush>(Border.StrokeProperty, new SolidColorBrush(KlyMauiTheme.Border.Light), new SolidColorBrush(KlyMauiTheme.Border.Dark));
@@ -169,9 +169,9 @@ public class KlyPlot : VerticalStackLayout
         return label;
     }
 
-    private static void Cell(MauiGrid grid, int row, int column, string text, bool header)
+    private static void Cell(MauiGrid grid, int row, int column, string text, bool header, int heads)
     {
-        var label = new MauiLabel { Text = text, FontSize = 14, FontAttributes = header ? FontAttributes.Bold : FontAttributes.None, Padding = new Thickness(12, 8), HorizontalTextAlignment = column == 0 ? TextAlignment.Start : TextAlignment.End };
+        var label = new MauiLabel { Text = text, FontSize = 14, FontAttributes = header ? FontAttributes.Bold : FontAttributes.None, Padding = new Thickness(12, 8), HorizontalTextAlignment = column < heads ? TextAlignment.Start : TextAlignment.End };
         Paint(label, header ? KlyMauiTheme.TextHighlighted : KlyMauiTheme.Text);
         grid.Add(label, column, row);
     }

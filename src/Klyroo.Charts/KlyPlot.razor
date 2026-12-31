@@ -52,7 +52,7 @@
     </div>
     @if (Explorable)
     {
-        <span id="@(_id + "-hint")" hidden>@Messages.ChartHint@(Selectable ? " " + Messages.ChartHintSelect : "")</span>
+        <span id="@(_id + "-hint")" hidden>@Messages.ChartHint@PanelHint@(Selectable ? " " + Messages.ChartHintSelect : "")</span>
     }
     @if (Description is { } description)
     {
@@ -172,6 +172,7 @@
     [Parameter] public KlyPlotUi? Ui { get; set; }
 
     private bool Explorable => _payload is not null;
+    private string PanelHint => _scene.Panels.Count < 2 ? "" : " " + (_scene.Focus == ChartFocus.Y ? Words.PanelHintRows : Words.PanelHint);
     private bool Selectable => Explorable && OnSelect.HasDelegate && RendererInfo.IsInteractive;
     private string Name => AriaLabel ?? _scene.Description;
     // The generated description is not said twice when it is already the name.

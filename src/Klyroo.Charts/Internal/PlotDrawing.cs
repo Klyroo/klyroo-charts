@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -31,15 +32,19 @@ internal sealed class PlotDrawing : IComponent
             .Concat(scene.Legend.Where(l => l.Texture > 0).Select(l => (l.Color, l.Texture)))
             .Distinct().ToList();
         b.OpenElement(0, "defs");
-        b.OpenElement(1, "clipPath");
-        b.AddAttribute(2, "id", _id + "-clip");
-        b.OpenElement(3, "rect");
-        b.AddAttribute(4, "x", N(scene.PlotLeft));
-        b.AddAttribute(5, "y", N(scene.PlotTop));
-        b.AddAttribute(6, "width", N(Math.Max(0, scene.PlotRight - scene.PlotLeft)));
-        b.AddAttribute(7, "height", N(Math.Max(0, scene.PlotBottom - scene.PlotTop)));
-        b.CloseElement();
-        b.CloseElement();
+        for (var i = 0; i < scene.Panels.Count; i++)
+        {
+            var (x, y, width, height) = ChartSvg.Cut(scene.Panels[i]);
+            b.OpenElement(1, "clipPath");
+            b.AddAttribute(2, "id", ClipId(i));
+            b.OpenElement(3, "rect");
+            b.AddAttribute(4, "x", N(x));
+            b.AddAttribute(5, "y", N(y));
+            b.AddAttribute(6, "width", N(width));
+            b.AddAttribute(7, "height", N(height));
+            b.CloseElement();
+            b.CloseElement();
+        }
         foreach (var (color, texture) in fills) Pattern(b, _id, color, texture);
         foreach (var (fill, opacity, gradient) in ChartSvg.Gradients(scene)) Gradient(b, _id, fill, opacity, gradient);
         b.CloseElement();
@@ -52,7 +57,7 @@ internal sealed class PlotDrawing : IComponent
             {
                 // A group of its own: the entrance of a mark has another clip.
                 b.OpenElement(25, "g");
-                b.AddAttribute(26, "clip-path", $"url(#{_id}-clip)");
+                b.AddAttribute(26, "clip-path", $"url(#{ClipId(layer.Panel)})");
             }
             b.OpenRegion(27);
             foreach (var node in layer.Nodes) Node(b, node, _id);
@@ -61,6 +66,8 @@ internal sealed class PlotDrawing : IComponent
             b.CloseElement();
         }
     }
+
+    private string ClipId(int panel) => _id + "-clip" + (panel == 0 ? "" : panel.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>One shape of a scene, or the swatch of a legend.</summary>
     public static void Node(RenderTreeBuilder b, ChartNode node, string id)
