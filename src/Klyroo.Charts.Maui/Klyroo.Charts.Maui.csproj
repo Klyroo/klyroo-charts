@@ -15,6 +15,7 @@
     <Description>Composable native charts for .NET MAUI (no WebView): the same typed chart definition as Klyroo.Charts for Blazor, drawn on a native canvas with touch, tooltips, a legend and a data table.</Description>
     <PackageTags>klyroo;maui;dotnet-maui;android;ios;charts;chart;data-visualization;native</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>

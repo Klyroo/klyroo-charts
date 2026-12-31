@@ -33,4 +33,4 @@ An axis was given a scale that cannot place its values, such as texts on `ChartS
 - Drawing on a canvas or with WebGL in the browser. Reduce large data instead: see [Large data](guides.md#large-data).
 - Animation between two states of the data (`Animate` is an entrance), maps and force-directed graphs.
 - PNG or PDF export. `ChartSvg` writes an SVG that other tools convert.
-- A keyboard in the native package: a screen reader has the description and the table.
+- Arrow keys through the values in the native package: its legend, its zoom and its table have buttons, and a screen reader has the description and the table.

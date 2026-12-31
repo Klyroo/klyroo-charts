@@ -19,7 +19,7 @@ internal sealed class PlotCanvas : ThemedGraphicsView
     private Gesture _gesture;
     private PointF[] _from = [];
     private (ChartWindow? X, ChartWindow? Y) _window;
-    private bool _dragged;
+    private bool _dragged, _hovers;
     private RectF? _selecting;
 
     public PlotCanvas()
@@ -36,6 +36,9 @@ internal sealed class PlotCanvas : ThemedGraphicsView
 
     /// <summary>Raised when a finger lifts over a value.</summary>
     public event Action<ChartSelection>? Picked;
+
+    /// <summary>Raised when a finger reaches another tooltip, with its text.</summary>
+    public event Action<string>? Reached;
 
     /// <summary>Raised while fingers zoom or move the chart, with what shows next.</summary>
     public event Action<ChartViewport?>? Moved;
@@ -98,15 +101,21 @@ internal sealed class PlotCanvas : ThemedGraphicsView
 
     private void Hover(IReadOnlyList<PointF> touches)
     {
-        if (touches.Count > 0 && _scene is { } scene && _gesture == Gesture.None) Read(scene, touches, false);
+        if (touches.Count == 0 || _scene is not { } scene || _gesture != Gesture.None) return;
+        // A mouse that passes over the chart says nothing.
+        _hovers = true;
+        Read(scene, touches, false);
+        _hovers = false;
     }
 
     private void Read(ChartScene scene, IReadOnlyList<PointF> touches, bool lifted)
     {
         var (x, y) = (touches[0].X, touches[0].Y);
         var group = scene.GroupAt(x, y, Reach);
+        var moved = group >= 0 && group != Active;
         // The tooltip stays once the finger lifts, to be read. A touch beside every value closes it.
         Activate(group);
+        if (moved && !_hovers) Reached?.Invoke(scene.Groups[group].Text);
         if (lifted && group >= 0) Picked?.Invoke(new(scene.Groups[group], scene.PointAt(group, x, y)));
     }
 

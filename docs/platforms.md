@@ -3,7 +3,7 @@
 | | `Klyroo.Charts.Core` | `Klyroo.Charts` | `Klyroo.Charts.Maui` |
 | :--- | :--- | :--- | :--- |
 | Target frameworks | `net10.0`, `net11.0` | `net10.0`, `net11.0` | `net11.0`, with `-android`, `-ios`, `-maccatalyst` and `-windows` |
-| `IsTrimmable` | true | true | not declared |
+| `IsTrimmable` | true | true | true |
 | `IsAotCompatible` | true | not declared | not declared |
 | Depends on | nothing | Core, `Klyroo.UI` | Core, `Klyroo.UI.Maui` |
 

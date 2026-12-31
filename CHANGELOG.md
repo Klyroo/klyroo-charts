@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file. The format is b
 - Selection: `ChartDefinition.Brush` lets the reader select a part of a chart, with the pointer or the keyboard. `KlyPlot.Brush` binds it, in values of the data.
 - `ChartScene.InvertX`, `InvertY`, `Zoom`, `Pan` and `Select`, and `Viewport` and `Brush` of `ChartRenderOptions`, for exports and renderers of your own.
 - The same in .NET MAUI: two fingers zoom, one moves or selects, and `Viewport` and `Brush` bind both ways.
+- In .NET MAUI: `EmptyContent` for a chart without data, `Patterns`, and an announcement of the value a finger reaches.
 - `Selection`, `Controls`, `Control` and `ControlIcon` of `KlyPlotUi`.
 - `ChartLegendItem.Text` and `Axis`, and `ChartPoint.Axis`.
 - `KlyrooChartsOptions.Texts`, to change the words of every chart.
@@ -42,6 +43,8 @@ All notable changes to this project are documented in this file. The format is b
   - Pointing at a value fades the others, the tooltip glides from one to the next, and the crosshair is only on charts with lines or dots.
 - Series no longer have a texture or a dash until you ask for `Patterns`. To keep them in every chart: `AddKlyrooCharts(options => options.Patterns = true)`.
 - The defaults of `BarMark.Radius` (5), `BarMark.MaxWidth` (56), `CellMark.Radius` (4), `LineMark.Width` (2.5), `AreaMark.Opacity` (0.35, and 0.9 for a stack) and `ChartAxis.Padding`.
+- The legend of the native `KlyPlot` is made of buttons, for a keyboard and a screen reader. The one that is pressed keeps the focus.
+- `Klyroo.Charts.Maui` declares `IsTrimmable`.
 
 ### Fixed
 

@@ -103,7 +103,7 @@ kly-plot [data-color='chart-1'] { --kly-plot-color: #2563eb; }
 
 ### Textures and dashes
 
-`Patterns = true` in the `Color` of a chart gives each series a texture, a dash and a symbol. For every chart of an app, turn it on in its options:
+`Patterns = true` in the `Color` of a chart gives each series a texture, a dash and a symbol. For every chart of an app, turn it on in its options, or in a style in .NET MAUI:
 
 ```csharp
 builder.Services.AddKlyrooCharts(options => options.Patterns = true);

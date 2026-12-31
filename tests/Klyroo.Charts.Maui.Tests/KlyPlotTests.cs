@@ -285,6 +285,75 @@ public class KlyPlotTests
     }
 
     [Fact]
+    public void A_legend_entry_is_a_button_that_keeps_its_place_when_it_hides_its_series()
+    {
+        var plot = new KlyPlot { Definition = Bars };
+        Button Entry(int i) => ((MauiGrid)plot.LegendHost.Children[i]).Children.OfType<Button>().Single();
+        var first = Entry(0);
+        Assert.Equal("A", SemanticProperties.GetDescription(first));
+        Assert.Equal("Hides the series", SemanticProperties.GetHint(first));
+        first.SendClicked();
+        Assert.All(plot.Canvas.SceneFor(400, 300).Points, p => Assert.Equal("B", p.Series));
+        // The same button, so the focus stays on it.
+        Assert.Same(first, Entry(0));
+        Assert.Equal("Shows the series", SemanticProperties.GetHint(first));
+        first.SendClicked();
+        Assert.Equal("Hides the series", SemanticProperties.GetHint(first));
+        // Other series have other buttons.
+        plot.Definition = new() { Marks = [Mark.BarY(Rows, r => r.Month, r => r.Value) with { ColorBy = r => "Site " + r.Site }] };
+        Assert.Equal("Site A", SemanticProperties.GetDescription(Entry(0)));
+        plot.LegendToggle = false;
+        Assert.Empty(((MauiGrid)plot.LegendHost.Children[0]).Children.OfType<Button>());
+        Assert.Equal(["Site A", "Site B"], Texts(plot.LegendHost));
+    }
+
+    [Fact]
+    public void A_screen_reader_hears_the_value_under_the_finger_and_what_a_zoom_shows()
+    {
+        var said = new List<string>();
+        var plot = new KlyPlot { Definition = Bars, Say = said.Add };
+        var scene = plot.Canvas.SceneFor(400, 300);
+        PointF[] at = [new((float)scene.Groups[1].X, 100)];
+        plot.Canvas.Press(at);
+        plot.Canvas.Touch(at, true);
+        // Once for the touch, not again when the finger lifts.
+        Assert.Equal(["Feb: A 20, B 5"], said);
+        plot.Definition = Wide with { Zoom = ChartAxes.X, Brush = ChartAxes.X };
+        ((Button)((MauiGrid)plot.ControlsHost.Children[3]).Children[0]).SendClicked();
+        Assert.StartsWith("Showing 16", said[^1]);
+        scene = plot.Canvas.SceneFor(400, 300);
+        plot.Canvas.Press(At((scene.PlotLeft, 100)));
+        plot.Canvas.Touch(At((scene.PlotRight, 100)), false);
+        plot.Canvas.Touch(At((scene.PlotRight, 100)), true);
+        Assert.StartsWith("Selected 16", said[^1]);
+    }
+
+    [Fact]
+    public void The_app_gives_its_own_content_for_an_empty_chart()
+    {
+        var own = new Label { Text = "Add a sale" };
+        var plot = new KlyPlot { Definition = new(), EmptyContent = own };
+        Assert.True(((ContentView)own.Parent).IsVisible);
+        Assert.False(plot.EmptyLabel.IsVisible);
+        plot.Definition = Bars;
+        Assert.False(((ContentView)own.Parent).IsVisible);
+        plot.Definition = new();
+        plot.EmptyContent = null;
+        Assert.True(plot.EmptyLabel.IsVisible);
+    }
+
+    [Fact]
+    public void Patterns_give_each_series_a_texture()
+    {
+        static IEnumerable<int> Textures(KlyPlot plot) => plot.Canvas.SceneFor(400, 300).Layers.SelectMany(l => l.Nodes).OfType<ChartShapeNode>().Select(n => n.Style.Texture).Distinct();
+        var plot = new KlyPlot { Definition = Bars };
+        Assert.Equal([0], Textures(plot));
+        plot.Patterns = true;
+        Assert.Contains(1, Textures(plot));
+        Assert.True(plot.Canvas.SceneFor(400, 300).Legend[1].Patterns);
+    }
+
+    [Fact]
     public void Every_kind_of_mark_draws_on_a_canvas()
     {
         var flows = new[] { ("a", "b", 3.0), ("a", "c", 2.0) };
