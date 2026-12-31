@@ -13,6 +13,8 @@ public sealed record KlyPlotUi : ISlotOverrides
     public string? Svg { get; init; }
     /// <summary>Classes merged into the <c>crosshair</c> slot.</summary>
     public string? Crosshair { get; init; }
+    /// <summary>Classes merged into the <c>halo</c> slot.</summary>
+    public string? Halo { get; init; }
     /// <summary>Classes merged into the <c>marker</c> slot.</summary>
     public string? Marker { get; init; }
     /// <summary>Classes merged into the <c>empty</c> slot.</summary>

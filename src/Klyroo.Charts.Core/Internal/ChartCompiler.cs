@@ -10,7 +10,7 @@ internal sealed class PlanContext(ChartDefinition definition, ChartRenderOptions
     public ChartTexts Texts => options.Texts;
     public Domain X { get; } = new(definition.X, "x");
     public Domain Y { get; } = new(definition.Y, "y");
-    public ColorBook Colors { get; } = new(definition.Color, culture, options.HiddenSeries);
+    public ColorBook Colors { get; } = new(definition.Color, culture, options.HiddenSeries, options.Patterns);
     public List<string> References { get; } = [];
 
     /// <summary>What the marks would rather focus: a column wins over a row, and a row over an item.</summary>
@@ -19,6 +19,8 @@ internal sealed class PlanContext(ChartDefinition definition, ChartRenderOptions
     public string? Kind { get; private set; }
     /// <summary>The main mark cuts a whole in slices.</summary>
     public bool Slices { get; set; }
+    /// <summary>A mark fills the plot with tiles: its edges need no line.</summary>
+    public bool Tiles { get; set; }
     /// <summary>A mark writes the names of its series itself: the legend only shows when it is asked for.</summary>
     public bool Labeled { get; set; }
 
@@ -61,8 +63,8 @@ internal sealed class SceneBuilder(PlanContext plan, ChartFrame frame)
 internal static class ChartCompiler
 {
     private const double LabelSize = 11, TitleSpace = 20;
-    private static readonly ChartStyle GridStyle = new() { Stroke = ChartColor.Border };
-    private static readonly ChartStyle AxisStyle = new() { Stroke = ChartColor.BorderAccented };
+    private static readonly ChartStyle GridStyle = new() { Stroke = ChartColor.Border.WithStrength(0.7) };
+    private static readonly ChartStyle AxisStyle = new() { Stroke = ChartColor.BorderAccented.WithStrength(0.5) };
 
     public static ChartScene Compile(ChartDefinition definition, double width, double height, ChartRenderOptions options)
     {
@@ -86,7 +88,7 @@ internal static class ChartCompiler
             // Only a fixed end, or a zero that bars and areas start from and the axis leaves out, can be out of the plot. Without one nothing is cut, so a dot on the edge stays whole.
             layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, Cuts(definition.X, plan.X) || Cuts(definition.Y, plan.Y), builder.Take()));
         }
-        Axes(builder, definition, hasX, hasY, xTicks, yTicks, tilt, width, height);
+        Axes(builder, definition, plan.Tiles && x.Discrete && y.Discrete, hasX, hasY, xTicks, yTicks, tilt, width, height);
         layers.Add(new(ChartLayerKind.Axis, "axes", false, builder.Take()));
 
         var focus = definition.Focus == ChartFocus.Auto ? plan.Focus : definition.Focus;
@@ -213,28 +215,31 @@ internal static class ChartCompiler
         return every <= 1 ? ticks : ticks.Where((_, i) => i % every == 0).ToList();
     }
 
+    /// <summary>The middle of a pixel, where a line one pixel wide covers that pixel alone.</summary>
+    private static double Sharp(double at) => Math.Floor(at) + 0.5;
+
     private static void Grid(SceneBuilder b, bool hasX, bool hasY, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks)
     {
         var f = b.Frame;
         // The grid helps to read values: the y axis has it, or the x axis when the y axis holds categories.
         if (hasY && (b.Y.Axis.Grid ?? !b.Y.Discrete))
         {
-            foreach (var t in yTicks) b.Add(new ChartLineNode(f.Left, t.Position, f.Right, t.Position) { Style = t.Zero ? AxisStyle : GridStyle });
+            foreach (var t in yTicks) b.Add(new ChartLineNode(f.Left, Sharp(t.Position), f.Right, Sharp(t.Position)) { Style = t.Zero ? AxisStyle : GridStyle });
         }
         if (hasX && (b.X.Axis.Grid ?? (!b.X.Discrete && b.Y.Discrete)))
         {
-            foreach (var t in xTicks) b.Add(new ChartLineNode(t.Position, f.Top, t.Position, f.Bottom) { Style = t.Zero ? AxisStyle : GridStyle });
+            foreach (var t in xTicks) b.Add(new ChartLineNode(Sharp(t.Position), f.Top, Sharp(t.Position), f.Bottom) { Style = t.Zero ? AxisStyle : GridStyle });
         }
     }
 
-    private static void Axes(SceneBuilder b, ChartDefinition definition, bool hasX, bool hasY, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks, bool tilt, double width, double height)
+    private static void Axes(SceneBuilder b, ChartDefinition definition, bool bare, bool hasX, bool hasY, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks, bool tilt, double width, double height)
     {
         var f = b.Frame;
         if (hasX && definition.X.Visible)
         {
             // Under values that go below zero, the line at zero is the one the bars stand on: the edge of the plot stays quiet.
-            var crosses = yTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Bottom) > 1);
-            if (!crosses) b.Add(new ChartLineNode(f.Left, f.Bottom, f.Right, f.Bottom) { Style = AxisStyle });
+            var crosses = bare || yTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Bottom) > 1);
+            if (!crosses) b.Add(new ChartLineNode(f.Left, Sharp(f.Bottom), f.Right, Sharp(f.Bottom)) { Style = AxisStyle });
             foreach (var t in xTicks)
             {
                 if (tilt)
@@ -249,10 +254,10 @@ internal static class ChartCompiler
         }
         if (hasY && definition.Y.Visible)
         {
-            if (b.Y.Discrete && !xTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Left) > 1)) b.Add(new ChartLineNode(f.Left, f.Top, f.Left, f.Bottom) { Style = AxisStyle });
+            if (b.Y.Discrete && !bare && !xTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Left) > 1)) b.Add(new ChartLineNode(Sharp(f.Left), f.Top, Sharp(f.Left), f.Bottom) { Style = AxisStyle });
             foreach (var t in yTicks) b.Add(new ChartTextNode(t.Label, f.Left - 8, t.Position) { Anchor = ChartAnchor.End });
         }
-        if (hasX && definition.X.Label is { } xLabel) b.Add(new ChartTextNode(xLabel, (f.Left + f.Right) / 2, height - 9) { Size = 12, Strong = true });
-        if (hasY && definition.Y.Label is { } yLabel) b.Add(new ChartTextNode(yLabel, 10, (f.Top + f.Bottom) / 2) { Size = 12, Strong = true, Rotation = -90 });
+        if (hasX && definition.X.Label is { } xLabel) b.Add(new ChartTextNode(xLabel, (f.Left + f.Right) / 2, height - 9) { Size = 12 });
+        if (hasY && definition.Y.Label is { } yLabel) b.Add(new ChartTextNode(yLabel, 10, (f.Top + f.Bottom) / 2) { Size = 12, Rotation = -90 });
     }
 }

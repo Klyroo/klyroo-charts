@@ -63,7 +63,7 @@ export function fit(box, width, height) {
 }
 
 function paint(element, color) {
-  if (color.startsWith('#')) element.style.setProperty('--kly-color-text', color);
+  if (color.startsWith('#')) element.style.setProperty('--kly-plot-color', color);
   else element.setAttribute('data-color', color);
 }
 
@@ -196,8 +196,15 @@ class KlyPlotElement extends (globalThis.HTMLElement ?? class {}) {
       parts.push(line);
     }
     tooltip.replaceChildren(...parts);
+    // It glides from one group to the next, and appears in its place the first time.
+    const glide = tooltip.dataset.state === 'open';
+    if (!glide) tooltip.style.transition = 'none';
     tooltip.dataset.state = 'open';
     this.#move(tooltip, group);
+    if (!glide) {
+      tooltip.getBoundingClientRect();
+      tooltip.style.removeProperty('transition');
+    }
   }
 
   /** Beside the group, on the side that has room, and never over it when there is a side for it. */
@@ -222,28 +229,37 @@ class KlyPlotElement extends (globalThis.HTMLElement ?? class {}) {
     tooltip.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
   }
 
-  /** The line through the group, the markers of its values, and its shapes in a lighter tone. */
+  /** The line through the group and the markers of its values, or its shapes alone in full color. */
   #light(group) {
     this.#dim();
     const layer = this.#slot('focus');
     if (!layer) return;
     const { f, b } = this.#data;
     const marks = [];
-    if (f === 'x') marks.push(make('line', { x1: group.x, x2: group.x, y1: b[1], y2: b[3] }, layer.dataset.crosshair));
-    if (f === 'y') marks.push(make('line', { x1: b[0], x2: b[2], y1: group.y, y2: group.y }, layer.dataset.crosshair));
+    // A bar shows by itself which group it is of: the line is for values on a line or a surface.
+    const marked = group.p.some((point) => point.c);
+    if (f === 'x' && marked) marks.push(make('line', { x1: group.x, x2: group.x, y1: b[1], y2: b[3] }, layer.dataset.crosshair));
+    if (f === 'y' && marked) marks.push(make('line', { x1: b[0], x2: b[2], y1: group.y, y2: group.y }, layer.dataset.crosshair));
     for (const point of group.p) {
       if (point.c) {
-        const dot = make('circle', { cx: point.x, cy: point.y, r: 4 }, layer.dataset.marker);
-        paint(dot, point.c);
-        marks.push(dot);
+        for (const [r, slot] of [
+          [9, 'halo'],
+          [5, 'marker'],
+        ]) {
+          const dot = make('circle', { cx: point.x, cy: point.y, r }, layer.dataset[slot]);
+          paint(dot, point.c);
+          marks.push(dot);
+        }
       }
       for (const shape of this.#svg.querySelectorAll(`[data-point="${point.i}"]`)) shape.setAttribute('data-active', '');
     }
+    if (f === 'n' || !marked) this.#svg.setAttribute('data-focused', '');
     layer.replaceChildren(...marks);
   }
 
   #dim() {
     this.#slot('focus')?.replaceChildren();
+    this.#svg?.removeAttribute('data-focused');
     for (const shape of this.#svg?.querySelectorAll('[data-active]') ?? []) shape.removeAttribute('data-active');
   }
 

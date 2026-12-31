@@ -54,14 +54,44 @@ public class SceneTests
         Assert.Equal(2, Lines.Render(600, 300, En with { HiddenSeries = ["A", "B"] }).Legend.Count);
     }
 
+    private static List<ChartShapeNode> Shapes(ChartScene scene) => scene.Layers.Where(l => l.Kind == ChartLayerKind.Mark).SelectMany(l => l.Nodes).OfType<ChartShapeNode>().ToList();
+
     [Fact]
-    public void Series_differ_by_more_than_color()
+    public void Patterns_make_series_differ_by_more_than_color()
     {
-        var bars = new ChartDefinition { Marks = [Mark.BarY(Rows, r => r.Month, r => r.Value) with { ColorBy = r => r.Site }] }.Render(600, 300, En);
-        Assert.Equal(2, bars.Layers.SelectMany(l => l.Nodes).OfType<ChartRectNode>().Select(n => n.Style.Texture).Distinct().Count());
-        var lines = Lines.Render(600, 300, En).Layers.Where(l => l.Kind == ChartLayerKind.Mark).SelectMany(l => l.Nodes).OfType<ChartPathNode>().Where(p => p.Style.StrokeWidth == 2).ToList();
-        Assert.Null(lines[0].Style.Dash);
-        Assert.NotNull(lines[^1].Style.Dash);
+        var bars = new ChartDefinition { Marks = [Mark.BarY(Rows, r => r.Month, r => r.Value) with { ColorBy = r => r.Site }] };
+        Assert.All(Shapes(bars.Render(600, 300, En)), n => Assert.Equal(0, n.Style.Texture));
+        // On the chart, or for every chart of an app through the options of the renderer.
+        foreach (var scene in new[] { (bars with { Color = new() { Patterns = true } }).Render(600, 300, En), bars.Render(600, 300, En with { Patterns = true }) })
+        {
+            Assert.Equal(2, Shapes(scene).Select(n => n.Style.Texture).Distinct().Count());
+        }
+
+        static List<ChartPathNode> Drawn(ChartScene scene) => Shapes(scene).OfType<ChartPathNode>().Where(p => p.Style.StrokeWidth == 2.5).ToList();
+        Assert.All(Drawn(Lines.Render(600, 300, En)), p => Assert.Null(p.Style.Dash));
+        var dashed = Drawn(Lines.Render(600, 300, En with { Patterns = true }));
+        Assert.Null(dashed[0].Style.Dash);
+        Assert.NotNull(dashed[^1].Style.Dash);
+    }
+
+    [Fact]
+    public void An_area_alone_fades_and_stacked_ones_do_not()
+    {
+        var area = Mark.AreaY(Rows.Where(r => r.Site == "A"), r => r.Month, r => r.Value);
+        Assert.NotNull(Shapes(new ChartDefinition { Marks = [area] }.Render(600, 300, En))[0].Style.Gradient);
+        Assert.Null(Shapes(new ChartDefinition { Marks = [area with { Fade = false }] }.Render(600, 300, En))[0].Style.Gradient);
+        Assert.All(Shapes(new ChartDefinition { Marks = [Mark.AreaY(Rows, r => r.Month, r => r.Value) with { ColorBy = r => r.Site }] }.Render(600, 300, En)), n => Assert.Null(n.Style.Gradient));
+        var svg = ChartSvg.Write(new ChartDefinition { Marks = [area] }.Render(600, 300, En));
+        Assert.Contains("<linearGradient", svg);
+    }
+
+    [Theory]
+    [InlineData("#7ccf00", "#000000")]
+    [InlineData("#1e3a8a", "#ffffff")]
+    public void A_text_over_a_color_is_black_or_white(string fill, string ink)
+    {
+        var chart = new ChartDefinition { Marks = [Mark.Text(["9"], _ => 1, _ => 1, t => t) with { Over = fill }] };
+        Assert.Contains($"fill=\"{ink}\"", ChartSvg.Write(chart.Render(200, 100, En)));
     }
 
     [Fact]
@@ -71,17 +101,17 @@ public class SceneTests
         {
             Marks =
             [
-                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "By slot" },
+                Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Default" },
                 Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Solid", Dash = [] },
                 Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Own", Dash = [5, 4] },
                 Mark.LineY(Rows, r => r.Month, r => r.Value) with { Label = "Last" },
             ],
         }.Render(600, 300, En);
-        var dashes = scene.Legend.Select(item => ((ChartLineNode)ChartSvg.Swatch(item)[0]).Style.Dash).ToList();
+        var dashes = scene.Legend.Select(item => ((ChartShapeNode)ChartSvg.Swatch(item)[0]).Style.Dash).ToList();
         Assert.Null(dashes[0]);
         Assert.Null(dashes[1]);
         Assert.Equal([5, 4], dashes[2]);
-        Assert.NotNull(dashes[3]);
+        Assert.Null(dashes[3]);
     }
 
     [Theory]

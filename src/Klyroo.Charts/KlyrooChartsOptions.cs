@@ -10,4 +10,10 @@ public sealed class KlyrooChartsOptions
 {
     /// <summary>The classes of each slot of <see cref="KlyPlot"/>. Change one with <c>options.Plot.Slot("legend", "mt-6")</c>.</summary>
     public ComponentTheme Plot { get; } = PlotTheme.Create();
+
+    /// <summary>
+    /// Gives the series of every chart a texture, a dash and a symbol as well as a color, for an app that has to be read without its colors. One chart asks for them with
+    /// <see cref="ChartColorScale.Patterns"/>.
+    /// </summary>
+    public bool Patterns { get; set; }
 }

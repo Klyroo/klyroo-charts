@@ -5,10 +5,10 @@
 
 @*
     A ChartDefinition drawn as SVG by .NET: no charting library and no round trip for the tooltip. The plot is an image with a generated
-    description, the same numbers are in a data table, and series differ by dash, symbol and texture as well as by color. The tooltip and
+    description, the same numbers are in a data table, and neighboring series differ in lightness as well as in hue. The tooltip and
     the arrow keys are a custom element (wwwroot/Klyroo.Charts.lib.module.js) that reads the places and texts of data-plot.
 *@
-<kly-plot class="@_slots["root"]" data-plot="@_payload" data-responsive="@(Responsive ? "" : null)" data-selectable="@(Selectable ? "" : null)"
+<kly-plot class="@_slots["root"]" data-plot="@_payload" data-responsive="@(Responsive ? "" : null)" data-selectable="@(Selectable ? "" : null)" data-animate="@(Animate ? _scene.Focus == ChartFocus.Nearest ? "grow" : "wipe" : null)"
           @onklypick="PickHandler" @onklypick:stopPropagation="true"
           @onklyresize="ResizeHandler" @onklyresize:stopPropagation="true" @attributes="AdditionalAttributes">
     <div class="@_slots["plot"]" data-slot="plot" role="@(Explorable ? "group" : null)" tabindex="@(Explorable ? 0 : null)"
@@ -19,7 +19,7 @@
             @if (Explorable)
             {
                 @* The custom element fills it: the line and the markers of the group in focus. *@
-                <g data-slot="focus" data-crosshair="@_slots["crosshair"]" data-marker="@_slots["marker"]"></g>
+                <g data-slot="focus" data-crosshair="@_slots["crosshair"]" data-halo="@_slots["halo"]" data-marker="@_slots["marker"]"></g>
             }
         </svg>
         @if (_scene.IsEmpty && _hidden.Count == 0)
@@ -126,7 +126,7 @@
     private ChartScene _scene = default!;
     private string? _payload;
     private int? _measured;
-    private (ChartDefinition Definition, double Width, double Height, CultureInfo Culture, KlyMessages Messages, int Hidden) _drawn;
+    private (ChartDefinition Definition, double Width, double Height, CultureInfo Culture, KlyMessages Messages, int Hidden, bool Patterns) _drawn;
     private int _hiddenVersion;
 
     /// <summary>The chart. Keep it in a field and replace it when the data changes: the same instance is not laid out again when the page renders for another reason.</summary>
@@ -146,6 +146,9 @@
 
     /// <summary>Lets the reader hide and show a series from the legend (<see langword="true"/> by default). It needs an interactive render mode; without it the legend is plain text.</summary>
     [Parameter] public bool LegendToggle { get; set; } = true;
+
+    /// <summary>Draws the marks in when the chart appears (<see langword="false"/> by default). A reader who asks their system for less motion sees the chart at once.</summary>
+    [Parameter] public bool Animate { get; set; }
 
     /// <summary>
     /// Raised by a click, a tap, or Enter or Space on the group the arrow keys are on. It needs an interactive render mode. Only a chart with a handler shows a
@@ -188,9 +191,9 @@
 
     private void Draw()
     {
-        var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion);
+        var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion, Options.Extension<KlyrooChartsOptions>().Patterns);
         if (_scene is not null && ReferenceEquals(wanted.Definition, _drawn.Definition) && wanted.Equals(_drawn)) return;
-        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = TextsOf(Messages) });
+        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = TextsOf(Messages), Patterns = wanted.Patterns });
         _payload = PlotPayload.Write(_scene);
         _drawn = wanted;
     }

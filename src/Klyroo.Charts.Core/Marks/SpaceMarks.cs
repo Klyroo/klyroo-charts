@@ -71,23 +71,13 @@ public sealed record PieMark<T> : ChartMark<T>
                         Hit = HitArea.Slice(cx, cy, from, to, inner, outer),
                     });
                 }
-                var path = new ChartPath();
                 var whole = rows.Count == 1;
-                path.Arc(cx, cy, outer, from, to, true);
-                if (inner > 0)
-                {
-                    if (whole) path.Close();
-                    path.Arc(cx, cy, inner, to, from, whole);
-                }
-                else if (!whole)
-                {
-                    path.LineTo(cx, cy);
-                }
-                path.Close();
-                var texture = r.Look.Slot % 4;
-                b.Add(new ChartPathNode(path) { Point = point, Style = new() { Fill = r.Look.Color, Texture = texture, Stroke = ChartColor.Background, StrokeWidth = 2 } });
+                var path = whole ? new ChartPath().Arc(cx, cy, outer, from, to, true).Close() : Outlines.Slice(cx, cy, inner, outer, from, to, 2.5, 5);
+                if (whole && inner > 0) path.Arc(cx, cy, inner, to, from, true).Close();
+                var texture = r.Look.Texture;
+                b.Add(new ChartPathNode(path) { Point = point, Style = new() { Fill = r.Look.Color, Texture = texture, Stroke = texture > 0 ? r.Look.Color : (ChartColor?)null } });
                 // The text needs as much of the arc as it is wide.
-                if (ShowShare && (whole || (to - from) * reach > ChartText.Width(share) + 6) && outer - inner > 18) labels.Add(new ChartTextNode(share, x, y) { Color = ChartColor.Highlighted, Strong = true, Over = r.Look.Color, Point = point });
+                if (ShowShare && (whole || (to - from) * reach > ChartText.Width(share) + 6) && outer - inner > 18) labels.Add(new ChartTextNode(share, x, y) { Color = ChartColor.Highlighted, Strong = true, Over = texture > 0 ? ChartColor.Background : r.Look.Color, Point = point });
                 from = to;
             }
             foreach (var label in labels) b.Add(label);
@@ -185,9 +175,9 @@ public sealed record RadarMark<T> : ChartMark<T>
                     {
                         point = b.Point(new ChartPoint { X = x, Y = y, Title = names[r.Spoke], Series = look.Name, Label = b.Y.Axis.Label ?? "", Value = b.Y.Text(r.Value), Number = r.Value, Fields = DetailOf(r.Row), Color = look.Color, Datum = r.Row, Marker = true });
                     }
-                    dots.Add(new ChartPathNode(ChartPath.Symbol(look.Slot, x, y, 3)) { Point = point, Style = new() { Fill = look.Color } });
+                    dots.Add(new ChartPathNode(ChartPath.Symbol(look.Mark, x, y, 4)) { Point = point, Style = new() { Fill = look.Color, Stroke = ChartColor.Background, StrokeWidth = 1.5 } });
                 }
-                b.Add(new ChartPathNode(path.Close()) { Style = new() { Fill = look.Color, FillOpacity = 0.12, Stroke = look.Color, StrokeWidth = 2, Dash = LineMark<T>.DashOf(null, look.Slot) } });
+                b.Add(new ChartPathNode(path.Close()) { Style = new() { Fill = look.Color, FillOpacity = 0.16, Stroke = look.Color, StrokeWidth = 2.5, Dash = LineMark<T>.DashOf(null, look.Mark) } });
             }
             foreach (var dot in dots) b.Add(dot);
             // The scale is on the first spoke, over the outlines.
@@ -218,7 +208,7 @@ public sealed record TreemapMark<T> : ChartMark<T>
         foreach (var row in Rows)
         {
             var name = plan.Colors.NameOf(_name(row));
-            var (look, number) = PaintOf(plan, row, ChartLegendShape.Tint);
+            var (look, number) = PaintOf(plan, row, ChartLegendShape.Fill);
             var value = _value(row).Number;
             if (value > 0 && !plan.Colors.Hidden(look.Name)) rows.Add((name, value, look, number, row));
         }
@@ -236,7 +226,9 @@ public sealed record TreemapMark<T> : ChartMark<T>
                 {
                     var r = groups[g].Rows[i];
                     double x = tiles[i].X + 1, y = tiles[i].Y + 1, w = Math.Max(0.5, tiles[i].W - 2), h = Math.Max(0.5, tiles[i].H - 2);
-                    var color = r.Number is { } n && double.IsFinite(n) ? b.Colors.Number(n) : r.Look.Color.WithStrength(0.22);
+                    var color = r.Number is { } n && double.IsFinite(n) ? b.Colors.Number(n) : r.Look.Color;
+                    var texture = r.Number is null && ColorBy is not null ? r.Look.Texture : 0;
+                    var over = texture > 0 ? ChartColor.Background : color;
                     var value = b.Y.Text(r.Value);
                     var point = -1;
                     if (Focusable)
@@ -246,10 +238,10 @@ public sealed record TreemapMark<T> : ChartMark<T>
                         fields.AddRange(DetailOf(r.Row));
                         point = b.Point(new ChartPoint { X = x + w / 2, Y = y + h / 2, Title = r.Name, Series = r.Look.Name, Label = b.Y.Axis.Label ?? "", Value = value, Number = r.Value, Fields = fields, Color = r.Look.Color, Datum = r.Row, Hit = HitArea.Rect(x, y, w, h) });
                     }
-                    b.Add(new ChartRectNode(x, y, w, h, 3) { Point = point, Style = new() { Fill = color, Stroke = r.Look.Color } });
+                    b.Add(new ChartRectNode(x, y, w, h, Math.Min(5, Math.Min(w, h) / 3)) { Point = point, Style = new() { Fill = color, Texture = texture, Stroke = texture > 0 ? r.Look.Color : (ChartColor?)null } });
                     if (w < 34 || h < 18) continue;
-                    b.Add(new ChartTextNode(ChartText.Fit(r.Name, w - 12, 12), x + 6, y + 11) { Anchor = ChartAnchor.Start, Size = 12, Strong = true, Color = ChartColor.Highlighted, Over = color, Point = point });
-                    if (h >= 34 && ChartText.Width(value) <= w - 12) b.Add(new ChartTextNode(value, x + 6, y + 26) { Anchor = ChartAnchor.Start, Color = ChartColor.Text, Over = color, Point = point });
+                    b.Add(new ChartTextNode(ChartText.Fit(r.Name, w - 12, 12), x + 6, y + 11) { Anchor = ChartAnchor.Start, Size = 12, Strong = true, Color = ChartColor.Highlighted, Over = over, Point = point });
+                    if (h >= 34 && ChartText.Width(value) <= w - 12) b.Add(new ChartTextNode(value, x + 6, y + 26) { Anchor = ChartAnchor.Start, Color = ChartColor.Text, Over = over, Point = point });
                 }
             }
         };
@@ -390,12 +382,12 @@ public sealed record SankeyMark<T> : ChartMark<T>
                 var point = -1;
                 if (Focusable) point = b.Point(new ChartPoint { X = mid, Y = (y1 + y2 + w) / 2, Title = $"{flow.From.Name} → {flow.To.Name}", Value = b.Y.Text(flow.Value), Label = b.Y.Axis.Label ?? "", Number = flow.Value, Fields = DetailOf(flow.Row), Color = flow.From.Look.Color, Datum = flow.Row });
                 var ribbon = new ChartPath().MoveTo(x1, y1).CurveTo(mid, y1, mid, y2, x2, y2).LineTo(x2, y2 + w).CurveTo(mid, y2 + w, mid, y1 + w, x1, y1 + w).Close();
-                b.Add(new ChartPathNode(ribbon) { Point = point, Style = new() { Fill = flow.From.Look.Color, FillOpacity = 0.28 } });
+                b.Add(new ChartPathNode(ribbon) { Point = point, Style = new() { Fill = flow.From.Look.Color, FillOpacity = 0.42, Gradient = new(flow.To.Look.Color, 0.42, true) } });
             }
             foreach (var s in steps.Values)
             {
                 var x = XOf(s.Column);
-                b.Add(new ChartRectNode(x, s.Y, NodeWidth, Math.Max(1, s.Height), 2) { Style = new() { Fill = s.Look.Color } });
+                b.Add(new ChartRectNode(x, s.Y, NodeWidth, Math.Max(1, s.Height), Math.Min(3, Math.Max(1, s.Height) / 2)) { Style = new() { Fill = s.Look.Color } });
                 var before = s.Column == last && last > 0;
                 b.Add(new ChartTextNode(s.Name, before ? x - 6 : x + NodeWidth + 6, s.Middle) { Anchor = before ? ChartAnchor.End : ChartAnchor.Start, Color = ChartColor.Highlighted, Strong = true, Over = ChartColor.Background });
             }

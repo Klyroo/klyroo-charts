@@ -40,7 +40,7 @@ public sealed record RuleMark : ChartMark
                 var half = scale is DiscreteScale d ? d.Step / 2 : 0;
                 double low = Math.Min(a, z) - half, size = Math.Abs(z - a) + 2 * half;
                 var (x, y, w, h) = _vertical ? (low, f.Top, size, f.Bottom - f.Top) : (f.Left, low, f.Right - f.Left, size);
-                b.Add(new ChartRectNode(x, y, w, h) { Style = new() { Fill = color, FillOpacity = 0.14 } });
+                b.Add(new ChartRectNode(x, y, w, h) { Style = new() { Fill = color, FillOpacity = 0.1 } });
                 if (Label is not null) b.Add(new ChartTextNode(ChartText.Fit(Label, _vertical ? Math.Max(40, w - 6) : w - 12), _vertical ? x + w / 2 : f.Right - 6, _vertical ? f.Top + 9 : y + Math.Min(h / 2, 10)) { Anchor = _vertical ? ChartAnchor.Middle : ChartAnchor.End, Color = color, Strong = true, Over = ChartColor.Background });
                 return;
             }
@@ -160,6 +160,11 @@ public sealed record TextMark<T> : ChartMark<T>
     public double Size { get; init; } = 11;
     /// <summary>Draws the text in a heavier weight.</summary>
     public bool Strong { get; init; }
+    /// <summary>
+    /// What the text is over. The color of a shape makes the text black or white, whichever reads better on it; <see cref="ChartColor.Background"/> gives the text an edge
+    /// in the color of the page, so that a line can pass under it.
+    /// </summary>
+    public ChartColor? Over { get; init; }
 
     internal override string KindName => "text";
 
@@ -175,7 +180,7 @@ public sealed record TextMark<T> : ChartMark<T>
         {
             foreach (var r in rows)
             {
-                if (b.X.At(r.X) is { } x && b.Y.At(r.Y) is { } y) b.Add(new ChartTextNode(r.Text!, x + Dx, y + Dy) { Anchor = Anchor, Size = Size, Strong = Strong, Color = Color ?? ChartColor.Text });
+                if (b.X.At(r.X) is { } x && b.Y.At(r.Y) is { } y) b.Add(new ChartTextNode(r.Text!, x + Dx, y + Dy) { Anchor = Anchor, Size = Size, Strong = Strong, Color = Color ?? ChartColor.Text, Over = Over });
             }
         };
     }

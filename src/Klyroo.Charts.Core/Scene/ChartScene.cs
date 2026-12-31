@@ -7,6 +7,8 @@ public sealed record ChartStyle
     public ChartColor? Fill { get; init; }
     /// <summary>The opacity of the fill, from 0 to 1.</summary>
     public double FillOpacity { get; init; } = 1;
+    /// <summary>What the fill turns into from one side to the other, or null for a flat one. A texture has none.</summary>
+    public ChartGradient? Gradient { get; init; }
     /// <summary>The texture of the fill (0 plain, 1 hatch, 2 dots, 3 the other hatch), which tells series apart without their color.</summary>
     public int Texture { get; init; }
     /// <summary>The stroke, or null for none.</summary>
@@ -18,6 +20,12 @@ public sealed record ChartStyle
     /// <summary>The lengths of the dashes and the gaps of the stroke, or null for a solid one.</summary>
     public IReadOnlyList<float>? Dash { get; init; }
 }
+
+/// <summary>The far side of a fill that changes along the shape. It starts from <see cref="ChartStyle.Fill"/> with its <see cref="ChartStyle.FillOpacity"/>.</summary>
+/// <param name="To">The color at the far side.</param>
+/// <param name="Opacity">The opacity at the far side, from 0 to 1.</param>
+/// <param name="Across">Goes from left to right instead of from top to bottom.</param>
+public sealed record ChartGradient(ChartColor To, double Opacity = 0, bool Across = false);
 
 /// <summary>One thing to draw, at its place in the scene.</summary>
 public abstract record ChartNode
@@ -79,7 +87,10 @@ public sealed record ChartTextNode(string Text, double X, double Y) : ChartNode
     public bool Strong { get; init; }
     /// <summary>The rotation around the position, in degrees, clockwise.</summary>
     public double Rotation { get; init; }
-    /// <summary>The color the text is drawn over, when it is not the page: a renderer keeps the text readable on it.</summary>
+    /// <summary>
+    /// What the text is drawn over, when it can be something else than the page. Over the color of a shape, the text is black or white, whichever reads better, in place
+    /// of <see cref="Color"/>. Over <see cref="ChartColor.Background"/>, it keeps its color and gets an edge in the color of the page, for lines that pass under it.
+    /// </summary>
     public ChartColor? Over { get; init; }
 }
 
@@ -170,13 +181,18 @@ public readonly record struct ChartTooltipRow(string Label, string Value, ChartC
 /// <summary>A series in the legend.</summary>
 /// <param name="Name">The name of the series.</param>
 /// <param name="Color">Its color.</param>
-/// <param name="Slot">Its position among the series, which sets its dash, its texture and its symbol.</param>
+/// <param name="Slot">Its position among the series, which sets its symbol, and its dash or its texture when the chart has patterns.</param>
 /// <param name="Shape">What to show beside the name.</param>
 /// <param name="Hidden">Whether the series is left out of the drawing.</param>
 public sealed record ChartLegendItem(string Name, ChartColor Color, int Slot, ChartLegendShape Shape, bool Hidden)
 {
-    /// <summary>The dashes and gaps the line of the series sets itself, or null when they come from <see cref="Slot"/>. An empty list is a solid line.</summary>
+    /// <summary>The dashes and gaps the line of the series sets itself, or null when it sets none. An empty list is a solid line.</summary>
     public IReadOnlyList<float>? Dash { get; init; }
+
+    /// <summary>Whether the series also differ by a texture and a dash, which come from <see cref="Slot"/>: see <see cref="ChartColorScale.Patterns"/>.</summary>
+    public bool Patterns { get; init; }
+
+    internal int Texture => Patterns && Shape == ChartLegendShape.Fill ? Slot % 4 : 0;
 }
 
 /// <summary>What the legend shows beside the name of a series.</summary>
@@ -184,12 +200,14 @@ public enum ChartLegendShape
 {
     /// <summary>A piece of line with its dash.</summary>
     Line,
-    /// <summary>A square with its texture.</summary>
+    /// <summary>A square of its color, with its texture if it has one.</summary>
     Fill,
     /// <summary>The symbol of its dots.</summary>
     Symbol,
-    /// <summary>A light square with an outline, as the tiles of a treemap.</summary>
+    /// <summary>A light square with an outline.</summary>
     Tint,
+    /// <summary>A disc, as the bubbles of a chart.</summary>
+    Disc,
 }
 
 /// <summary>The legend of a scale of numbers.</summary>

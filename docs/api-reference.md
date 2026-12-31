@@ -4,7 +4,7 @@
 
 ## Klyroo.Charts.Core
 
-Static classes and extensions (3) · Classes (2) · Records (43) · Structs (6) · Enums (10)
+Static classes and extensions (3) · Classes (2) · Records (44) · Structs (6) · Enums (10)
 
 ### Static classes and extensions
 
@@ -20,7 +20,7 @@ Writes a scene as a standalone SVG file, with its colors in it: for an e-mail, a
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `static Swatch(ChartLegendItem item, double x = 0, double y = 6)` | `IReadOnlyList<ChartNode>` | What a legend shows beside the name of a series, in a box of 20 by 12 pixels: its line with its dash, its texture or its symbol. |
+| `static Swatch(ChartLegendItem item, double x = 0, double y = 6)` | `IReadOnlyList<ChartNode>` | What a legend shows beside the name of a series, in a box of 20 by 12 pixels: its line, its color with its texture, or its symbol. |
 | `static Write(ChartScene scene, ChartSvgTheme? theme = null, string? title = null)` | `string` | Writes the scene. |
 
 #### `ChartTransform`
@@ -125,9 +125,10 @@ The surface under values, or between two values. Created by `Mark.AreaY`.
 | :--- | :--- | :--- |
 | `Arrange` (init) | `ChartArrange` | How the series share a position: stacked by default. |
 | `Curve` (init) | `ChartCurve` | The shape of the edge between two values. |
+| `Fade` (init) | `bool` | Whether the surface fades toward the axis. Series stacked on one another, and a surface between two values, are flat. |
 | `From` (init) | `Func<T, ChartValue>?` | The lower edge, for a surface between two values: a range, a margin of error. Without it the surface starts at zero. |
 | `Line` (init) | `bool` | Whether to draw a line along the upper edge. |
-| `Opacity` (init) | `double` | The opacity of the surface, from 0 to 1. |
+| `Opacity` (init) | `double` | The opacity of the surface at its top, from 0 to 1. By default 0.35, and 0.9 for series stacked on one another, which nothing shows through. |
 
 #### `BarMark<T>`
 
@@ -179,7 +180,7 @@ An axis of a chart and its scale. Every member is optional: an axis that is not 
 | `Max` (init) | `ChartValue` | The highest value of a scale of numbers or dates. |
 | `Min` (init) | `ChartValue` | The lowest value of a scale of numbers or dates. Marks beyond it are cut at the edge of the plot. |
 | `Nice` (init) | `bool?` | Whether the ends of the scale move out to round values. By default they do for numbers and not for dates. |
-| `Padding` (init) | `double?` | The share of a band left empty between two categories, from 0 to 0.95. |
+| `Padding` (init) | `double?` | The share of a band left empty between two categories, from 0 to 0.95. Defaults to 0.28, and to 0.06 between the cells of a heatmap. |
 | `Reverse` (init) | `bool` | Runs the axis the other way. |
 | `Scale` (init) | `ChartScale` | The scale. `ChartScale.Auto` picks one from the data. |
 | `Ticks` (init) | `int?` | About how many ticks to draw. The scale keeps round values, and labels never overlap. |
@@ -237,6 +238,7 @@ How the colors of a chart are given out: to series, or along a range of numbers.
 | `Middle` (init) | `double?` | The value the scale diverges from, such as 0 for a change. Without it the scale goes from the lowest value to the highest. |
 | `Min` (init) | `double?` | The lowest number of the scale. Defaults to the lowest of the data. |
 | `Palette` (init) | `IReadOnlyList<ChartColor>?` | The colors of the series in order. Defaults to `ChartColor.Palette`. |
+| `Patterns` (init) | `bool` | Whether the series also differ by a texture, a dash and a symbol, for a print in black and white or a reader who does not tell the colors apart. Off by default: the colors of two series in a row are also apart in lightness, and the legend, the tooltip and the data table name every series. |
 
 #### `ChartDefinition`
 
@@ -293,6 +295,22 @@ A value of one of several measures of a row, made by `ChartTransform.Fold`.
 | `Series` (init) | `string` | The name of the measure. |
 | `Value` (init) | `double?` | Its value in the row. |
 
+#### `ChartGradient`
+
+`Klyroo.Charts` · record
+
+The far side of a fill that changes along the shape. It starts from `ChartStyle.Fill` with its `ChartStyle.FillOpacity`.
+
+| Constructor | Description |
+| :--- | :--- |
+| `ChartGradient(ChartColor To, double Opacity = 0, bool Across = false)` | The far side of a fill that changes along the shape. It starts from `ChartStyle.Fill` with its `ChartStyle.FillOpacity`. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Across` (init) | `bool` | Goes from left to right instead of from top to bottom. |
+| `Opacity` (init) | `double` | The opacity at the far side, from 0 to 1. |
+| `To` (init) | `ChartColor` | The color at the far side. |
+
 #### `ChartLayer`
 
 `Klyroo.Charts` · record
@@ -323,11 +341,12 @@ A series in the legend.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Color` (init) | `ChartColor` | Its color. |
-| `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps the line of the series sets itself, or null when they come from `ChartLegendItem.Slot`. An empty list is a solid line. |
+| `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps the line of the series sets itself, or null when it sets none. An empty list is a solid line. |
 | `Hidden` (init) | `bool` | Whether the series is left out of the drawing. |
 | `Name` (init) | `string` | The name of the series. |
+| `Patterns` (init) | `bool` | Whether the series also differ by a texture and a dash, which come from `ChartLegendItem.Slot`: see `ChartColorScale.Patterns`. |
 | `Shape` (init) | `ChartLegendShape` | What to show beside the name. |
-| `Slot` (init) | `int` | Its position among the series, which sets its dash, its texture and its symbol. |
+| `Slot` (init) | `int` | Its position among the series, which sets its symbol, and its dash or its texture when the chart has patterns. |
 
 #### `ChartLineNode`
 
@@ -474,6 +493,7 @@ What changes between two drawings of one definition, apart from the size.
 | :--- | :--- | :--- |
 | `Culture` (init) | `CultureInfo?` | The culture of every number and date. Null is the current culture. |
 | `HiddenSeries` (init) | `IReadOnlyCollection<string>` | The names of the series to leave out, as an interactive legend does. The other series keep their color. |
+| `Patterns` (init) | `bool` | Gives every series a texture, a dash and a symbol as well as a color, whatever `ChartColorScale.Patterns` says. |
 | `Texts` (init) | `ChartTexts` | The words the chart writes by itself. |
 
 #### `ChartScene`
@@ -545,6 +565,7 @@ How a shape is painted.
 | `Dash` (init) | `IReadOnlyList<float>?` | The lengths of the dashes and the gaps of the stroke, or null for a solid one. |
 | `Fill` (init) | `ChartColor?` | The fill, or null for none. |
 | `FillOpacity` (init) | `double` | The opacity of the fill, from 0 to 1. |
+| `Gradient` (init) | `ChartGradient?` | What the fill turns into from one side to the other, or null for a flat one. A texture has none. |
 | `Stroke` (init) | `ChartColor?` | The stroke, or null for none. |
 | `StrokeOpacity` (init) | `double` | The opacity of the stroke, from 0 to 1. |
 | `StrokeWidth` (init) | `double` | The width of the stroke in pixels. |
@@ -565,7 +586,7 @@ The colors of an exported chart, by token.
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `Resolve(ChartColor color)` | `string` | The hex value of a color. A token the theme does not know takes the primary color. |
+| `Resolve(ChartColor color)` | `string` | The hex value of the color of a shape. A token the theme does not know takes the primary color. |
 | `With(string token, string hex)` | `ChartSvgTheme` | The same theme with another value for a token, such as `primary`, `chart-1` or `background`. |
 
 #### `ChartTable`
@@ -598,7 +619,7 @@ A text on one line, centered vertically on its position.
 | :--- | :--- | :--- |
 | `Anchor` (init) | `ChartAnchor` | Which part of the text is at `ChartTextNode.X`. |
 | `Color` (init) | `ChartColor` | The color of the text. |
-| `Over` (init) | `ChartColor?` | The color the text is drawn over, when it is not the page: a renderer keeps the text readable on it. |
+| `Over` (init) | `ChartColor?` | What the text is drawn over, when it can be something else than the page. Over the color of a shape, the text is black or white, whichever reads better, in place of `ChartTextNode.Color`. Over `ChartColor.Background`, it keeps its color and gets an edge in the color of the page, for lines that pass under it. |
 | `Rotation` (init) | `double` | The rotation around the position, in degrees, clockwise. |
 | `Size` (init) | `double` | The size of the text in pixels. |
 | `Strong` (init) | `bool` | Draws the text in a heavier weight. |
@@ -684,7 +705,7 @@ Values joined by a line, one line per series. Created by `Mark.LineY`.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Curve` (init) | `ChartCurve` | The shape of the line between two values. |
-| `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps of the line. By default the first series is solid and the next ones have a dash each, so they differ without their color; an empty list is a solid line. |
+| `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps of the line. By default a line is solid, unless the chart has `ChartColorScale.Patterns`: each series then has its own dash, and an empty list keeps this one solid. |
 | `Points` (init) | `bool` | Whether to draw a symbol on each value. |
 | `Sort` (init) | `bool` | Whether the values are joined in the order of the x axis. Turn it off to join them in the order of the rows: a path between two measures over time. |
 | `Width` (init) | `double` | The width of the line in pixels. |
@@ -757,6 +778,7 @@ A text per row: the label of a value. Created by `Mark.Text`.
 | `Anchor` (init) | `ChartAnchor` | Which part of the text is at the value. |
 | `Dx` (init) | `double` | How far right of the value the text is, in pixels. |
 | `Dy` (init) | `double` | How far below the value the text is, in pixels. A negative number is above. |
+| `Over` (init) | `ChartColor?` | What the text is over. The color of a shape makes the text black or white, whichever reads better on it; `ChartColor.Background` gives the text an edge in the color of the page, so that a line can pass under it. |
 | `Size` (init) | `double` | The size of the text in pixels. |
 | `Strong` (init) | `bool` | Draws the text in a heavier weight. |
 
@@ -985,9 +1007,10 @@ What the legend shows beside the name of a series.
 | Value | Description |
 | :--- | :--- |
 | `Line` | A piece of line with its dash. |
-| `Fill` | A square with its texture. |
+| `Fill` | A square of its color, with its texture if it has one. |
 | `Symbol` | The symbol of its dots. |
-| `Tint` | A light square with an outline, as the tiles of a treemap. |
+| `Tint` | A light square with an outline. |
+| `Disc` | A disc, as the bubbles of a chart. |
 
 #### `ChartPathVerb`
 
@@ -1058,6 +1081,7 @@ Draws a `ChartDefinition` as SVG, in every render mode: marks, axes, legend, too
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
+| `Animate` | `bool` | Draws the marks in when the chart appears (`false` by default). A reader who asks their system for less motion sees the chart at once. |
 | `AriaDescription` | `string?` | A longer description for a screen reader, in place of the generated one. |
 | `AriaLabel` | `string?` | The accessible name of the chart, and the caption of its table. Without it, the generated description is the name. |
 | `Culture` | `CultureInfo?` | The culture of the numbers and the dates. Defaults to the one of the locale in effect. |
@@ -1095,6 +1119,7 @@ Options of Klyroo.Charts, set with `services.AddKlyrooCharts(options => ...)`. I
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Patterns` (get, set) | `bool` | Gives the series of every chart a texture, a dash and a symbol as well as a color, for an app that has to be read without its colors. One chart asks for them with `ChartColorScale.Patterns`. |
 | `Plot` | `ComponentTheme` | The classes of each slot of `KlyPlot`. Change one with `options.Plot.Slot("legend", "mt-6")`. |
 
 ### Records
@@ -1111,6 +1136,7 @@ Per-instance classes of the slots of `KlyPlot`, merged after the theme and the a
 | `Crosshair` (init) | `string?` | Classes merged into the `crosshair` slot. |
 | `Details` (init) | `string?` | Classes merged into the `details` slot. |
 | `Empty` (init) | `string?` | Classes merged into the `empty` slot. |
+| `Halo` (init) | `string?` | Classes merged into the `halo` slot. |
 | `Legend` (init) | `string?` | Classes merged into the `legend` slot. |
 | `LegendButton` (init) | `string?` | Classes merged into the `legendButton` slot. |
 | `LegendItem` (init) | `string?` | Classes merged into the `legendItem` slot. |

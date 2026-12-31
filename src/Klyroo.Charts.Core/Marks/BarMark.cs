@@ -23,14 +23,19 @@ public sealed record BarMark<T> : ChartMark<T>
     public ChartArrange Arrange { get; init; }
 
     /// <summary>The radius of the corners at the end of a bar.</summary>
-    public double Radius { get; init; } = 3;
+    public double Radius { get; init; } = 5;
 
     /// <summary>The widest a bar gets, in pixels.</summary>
-    public double MaxWidth { get; init; } = 72;
+    public double MaxWidth { get; init; } = 56;
 
     internal override string KindName => "bar";
 
-    private sealed record Segment(ChartValue Category, ChartValue Low, ChartValue High, double? Share, ChartValue Value, SeriesLook Look, T Row);
+    private sealed record Segment(ChartValue Category, ChartValue Low, ChartValue High, double? Share, ChartValue Value, SeriesLook Look, T Row)
+    {
+        // In a pile: whether a segment is under this one, and whether one is over it.
+        public bool Under { get; init; }
+        public bool Over { get; init; }
+    }
 
     internal override Action<SceneBuilder> Plan(PlanContext plan)
     {
@@ -69,7 +74,12 @@ public sealed record BarMark<T> : ChartMark<T>
                 var key = (r.Category, length >= 0);
                 var from = ends.GetValueOrDefault(key);
                 ends[key] = from + length;
-                segments.Add(new(r.Category, from, from + length, share, r.Value, r.Look, r.Row));
+                segments.Add(new(r.Category, from, from + length, share, r.Value, r.Look, r.Row) { Under = from != 0 });
+            }
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var s = segments[i];
+                if (ends[(s.Category, s.High.Number >= s.Low.Number)] != s.High.Number) segments[i] = s with { Over = true };
             }
         }
         else
@@ -83,7 +93,8 @@ public sealed record BarMark<T> : ChartMark<T>
             if (From is not null || s.Low.Number != 0) values.Add(s.Low);
         }
 
-        var alone = segments.Select(s => (s.Category, s.High.Number >= s.Low.Number)).Distinct().Count() == segments.Count;
+        // Bars laid over one another in a category: an edge in the color of the page tells them apart.
+        var edged = arrange == ChartArrange.Overlap && segments.Select(s => s.Category).Distinct().Count() < segments.Count;
         var beside = arrange == ChartArrange.Group ? segments.Select(s => s.Look).Distinct().OrderBy(l => l.Slot).ToList() : [];
         var label = (_across ? plan.Definition.X.Label : plan.Definition.Y.Label) ?? "";
         return b =>
@@ -127,29 +138,22 @@ public sealed record BarMark<T> : ChartMark<T>
                     });
                 }
                 if (size < 0.01) continue;
-                var texture = s.Look.Name is null ? 0 : s.Look.Slot % 4;
+                // The page shows between two segments of a pile.
+                var gap = s.Under ? Math.Min(2, size / 3) : 0;
+                if (gap > 0)
+                {
+                    size -= gap;
+                    if (end > start) low += gap;
+                    (x, y, w, h) = _across ? (low, side, size, thick) : (side, low, thick, size);
+                }
                 // A textured bar is mostly page: its outline shows where it ends.
-                var style = new ChartStyle { Fill = s.Look.Color, Texture = texture, Stroke = texture > 0 ? s.Look.Color : alone ? (ChartColor?)null : ChartColor.Background };
-                var radius = alone ? Math.Min(Radius, Math.Min(thick / 2, size)) : 0;
+                var texture = s.Look.Texture;
+                var style = new ChartStyle { Fill = s.Look.Color, Texture = texture, Stroke = texture > 0 ? s.Look.Color : edged ? ChartColor.Background : (ChartColor?)null };
+                var radius = s.Over ? 0 : Math.Min(Radius, Math.Min(thick / 2, size));
                 b.Add(radius < 0.5 ? new ChartRectNode(x, y, w, h) { Style = style, Point = point }
                     : From is not null ? new ChartRectNode(x, y, w, h, Math.Min(radius, size / 2)) { Style = style, Point = point }
-                    : new ChartPathNode(Rounded(x, y, w, h, radius, _across, end < start)) { Style = style, Point = point });
+                    : new ChartPathNode(Outlines.Bar(x, y, w, h, radius, _across, end < start)) { Style = style, Point = point });
             }
-        };
-    }
-
-    /// <summary>A bar whose two corners away from zero are round.</summary>
-    private static ChartPath Rounded(double x, double y, double w, double h, double r, bool across, bool backwards)
-    {
-        const double k = 0.4477;
-        double right = x + w, bottom = y + h;
-        var p = new ChartPath();
-        return (across, backwards) switch
-        {
-            (false, true) => p.MoveTo(x, bottom).LineTo(x, y + r).CurveTo(x, y + r * k, x + r * k, y, x + r, y).LineTo(right - r, y).CurveTo(right - r * k, y, right, y + r * k, right, y + r).LineTo(right, bottom).Close(),
-            (false, false) => p.MoveTo(x, y).LineTo(x, bottom - r).CurveTo(x, bottom - r * k, x + r * k, bottom, x + r, bottom).LineTo(right - r, bottom).CurveTo(right - r * k, bottom, right, bottom - r * k, right, bottom - r).LineTo(right, y).Close(),
-            (true, false) => p.MoveTo(x, y).LineTo(right - r, y).CurveTo(right - r * k, y, right, y + r * k, right, y + r).LineTo(right, bottom - r).CurveTo(right, bottom - r * k, right - r * k, bottom, right - r, bottom).LineTo(x, bottom).Close(),
-            _ => p.MoveTo(right, y).LineTo(x + r, y).CurveTo(x + r * k, y, x, y + r * k, x, y + r).LineTo(x, bottom - r).CurveTo(x, bottom - r * k, x + r * k, bottom, x + r, bottom).LineTo(right, bottom).Close(),
         };
     }
 }

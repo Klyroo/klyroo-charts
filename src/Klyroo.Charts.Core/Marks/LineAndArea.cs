@@ -23,9 +23,9 @@ public sealed record LineMark<T> : ChartMark<T>
     public bool Points { get; init; }
 
     /// <summary>The width of the line in pixels.</summary>
-    public double Width { get; init; } = 2;
+    public double Width { get; init; } = 2.5;
 
-    /// <summary>The dashes and gaps of the line. By default the first series is solid and the next ones have a dash each, so they differ without their color; an empty list is a solid line.</summary>
+    /// <summary>The dashes and gaps of the line. By default a line is solid, unless the chart has <see cref="ChartColorScale.Patterns"/>: each series then has its own dash, and an empty list keeps this one solid.</summary>
     public IReadOnlyList<float>? Dash { get; init; }
 
     /// <summary>Whether the values are joined in the order of the x axis. Turn it off to join them in the order of the rows: a path between two measures over time.</summary>
@@ -57,7 +57,7 @@ public sealed record LineMark<T> : ChartMark<T>
             foreach (var series in rows.GroupBy(r => r.Look))
             {
                 var look = series.Key;
-                var style = new ChartStyle { Stroke = look.Color, StrokeWidth = Width, Dash = DashOf(Dash, look.Slot) };
+                var style = new ChartStyle { Stroke = look.Color, StrokeWidth = Width, Dash = DashOf(Dash, look.Mark) };
                 var placed = series.Select(r => (X: b.X.At(r.X), Y: b.Y.At(r.Y), From: r)).Where(r => r.X is not null);
                 if (Sort) placed = placed.OrderBy(r => r.X);
                 var run = new List<(double X, double Y)>();
@@ -109,7 +109,7 @@ public sealed record LineMark<T> : ChartMark<T>
     }
 
     private static ChartPathNode Dot(double x, double y, SeriesLook look, int point) =>
-        new(ChartPath.Symbol(look.Slot, x, y, 3.5)) { Point = point, Style = new() { Fill = ChartColor.Background, Stroke = look.Color, StrokeWidth = 2 } };
+        new(ChartPath.Symbol(look.Mark, x, y, 4)) { Point = point, Style = new() { Fill = look.Color, Stroke = ChartColor.Background, StrokeWidth = 1.5 } };
 }
 
 /// <summary>The surface under values, or between two values. Created by <see cref="Mark.AreaY"/>.</summary>
@@ -117,6 +117,7 @@ public sealed record LineMark<T> : ChartMark<T>
 public sealed record AreaMark<T> : ChartMark<T>
 {
     private readonly Func<T, ChartValue> _x, _y;
+    private readonly double? _opacity;
 
     internal AreaMark(IEnumerable<T> rows, Func<T, ChartValue> x, Func<T, ChartValue> y) : base(rows)
     {
@@ -137,8 +138,11 @@ public sealed record AreaMark<T> : ChartMark<T>
     /// <summary>Whether to draw a line along the upper edge.</summary>
     public bool Line { get; init; } = true;
 
-    /// <summary>The opacity of the surface, from 0 to 1.</summary>
-    public double Opacity { get; init; } = 0.22;
+    /// <summary>The opacity of the surface at its top, from 0 to 1. By default 0.35, and 0.9 for series stacked on one another, which nothing shows through.</summary>
+    public double Opacity { get => _opacity ?? 0.35; init => _opacity = value; }
+
+    /// <summary>Whether the surface fades toward the axis. Series stacked on one another, and a surface between two values, are flat.</summary>
+    public bool Fade { get; init; } = true;
 
     internal override string KindName => "area";
 
@@ -210,8 +214,13 @@ public sealed record AreaMark<T> : ChartMark<T>
                     });
                 }
                 Flush();
-                if (surface.Steps.Count > 0) b.Add(new ChartPathNode(surface) { Style = new() { Fill = look.Color, FillOpacity = Opacity, Texture = look.Name is null ? 0 : look.Slot % 4 } });
-                if (Line && edge.Steps.Count > 0) b.Add(new ChartPathNode(edge) { Style = new() { Stroke = look.Color, StrokeWidth = From is null ? 2 : 1 } });
+                // Stacked surfaces are solid, with a line of the page between two of them. One the caller made lighter has an edge in its own color, as a surface alone.
+                var solid = stacked && _opacity is null;
+                var style = new ChartStyle { Fill = look.Color, FillOpacity = solid ? 0.9 : From is not null ? _opacity ?? 0.2 : Opacity, Texture = look.Texture };
+                if (Fade && !stacked && From is null && style.Texture == 0) style = style with { Gradient = new(look.Color, Opacity * 0.06) };
+                if (surface.Steps.Count > 0) b.Add(new ChartPathNode(surface) { Style = style });
+                var cut = solid && style.Texture == 0;
+                if (Line && edge.Steps.Count > 0) b.Add(new ChartPathNode(edge) { Style = new() { Stroke = cut ? ChartColor.Background : look.Color, StrokeWidth = From is not null ? 1 : cut ? 1.5 : 2.5 } });
 
                 void Flush()
                 {
