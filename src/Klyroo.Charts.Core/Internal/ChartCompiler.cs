@@ -111,7 +111,10 @@ internal static partial class ChartCompiler
         // The whole chart is planned first, even when it is cut: the series, their order and the words are the same in every panel.
         var plan = new PlanContext(definition, options, culture);
         var draws = Plan(plan, definition.Marks);
-        var plots = FacetsOf(definition) is { } facets ? Cut(definition, options, culture, plan, facets, width, height) : [Whole(definition, culture, plan, draws, width, height)];
+        var plots = FacetsOf(definition) is { } facets ? Cut(definition, options, culture, plan, facets, width, height) : [Whole(definition, options, culture, plan, draws, width, height)];
+
+        // An axis that each panel has for itself has no part to show in all of them.
+        bool wide = !plots[0].Cut || definition.Facet.SharedX, tall = !plots[0].Cut || definition.Facet.SharedY;
 
         var layers = new List<ChartLayer>();
         var points = new List<ChartPoint>();
@@ -128,8 +131,9 @@ internal static partial class ChartCompiler
                 draw(builder);
                 // Only a fixed end, or a zero that bars and areas start from and the axis leaves out, can be out of the plot. Without one nothing is cut, so a dot on the edge stays whole.
                 // Beside other panels everything is, a little further out.
-                layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, plot.Cut || Cuts(definition, plot.Plan, mark.Axis), builder.Take()) { Panel = i });
+                layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, plot.Cut || plot.Zoomed || Cuts(definition, plot.Plan, mark.Axis), plot.Zoomed ? Seen(builder.Take(), plot.Panel) : builder.Take()) { Panel = i });
             }
+            if (options.Brush is { } brush && (brush.Facet.IsNone || brush.Facet == plot.Panel.Value) && Selection(plot, brush) is { } selection) layers.Add(new(ChartLayerKind.Brush, "brush", false, [selection]) { Panel = i });
             builder.For(ChartYAxis.Primary);
             Axes(builder, definition, plot, width, height);
             layers.Add(new(ChartLayerKind.Axis, "axes", false, builder.Take()) { Panel = i });
@@ -138,7 +142,7 @@ internal static partial class ChartCompiler
         if (plots[0].Cut) layers.Add(new(ChartLayerKind.Axis, "titles", false, Titles(definition, plan, plots, width, height)));
 
         var focus = definition.Focus == ChartFocus.Auto ? plan.Focus : definition.Focus;
-        var groups = Focus.Groups(points, focus, panels);
+        var groups = Focus.Groups(plots[0].Zoomed ? Focus.Seen(points, focus, panels) : points, focus, panels);
         var legend = plan.Colors.Legend(options.Texts);
         var showLegend = definition.Legend ?? (legend.Count > 1 && !plan.Labeled);
         return new ChartScene
@@ -154,6 +158,13 @@ internal static partial class ChartCompiler
             Points = points,
             Groups = groups,
             Focus = focus,
+            Plots = plots,
+            Zoomable = definition.Zoom & Has(wide, tall),
+            Brushable = definition.Brush & Has(true, true),
+            Viewport = plots[0].Zoomed ? new() { X = Shown(plots[0].X), Y = Shown(plots[0].Y), Y2 = Shown(plots[0].Y2) } : null,
+            Brush = options.Brush,
+            Texts = options.Texts,
+            Culture = culture,
             Legend = showLegend ? legend : [],
             ColorLegend = definition.Legend == false ? null : plan.Colors.NumberLegend(),
             Description = Describe.Chart(plan, points, panels),
@@ -161,7 +172,52 @@ internal static partial class ChartCompiler
             // A chart whose series are all switched off is not empty: its legend brings them back.
             IsEmpty = points.Count == 0 && !legend.Exists(l => l.Hidden) && layers.TrueForAll(l => l.Kind != ChartLayerKind.Mark || l.Nodes.Count == 0),
         };
+
+        ChartAxes Has(bool x, bool y) => (x && plots[0].HasX ? ChartAxes.X : ChartAxes.None) | (y && (plots[0].HasY || plots[0].HasRight) ? ChartAxes.Y : ChartAxes.None);
+
+        static ChartRange? Shown(PlacedScale scale) => scale.Zoomed ? scale.Between(scale.From, scale.To) : null;
     }
+
+    /// <summary>Shows a part of the axes that every panel shares, once the scales have their values and before they have their place.</summary>
+    private static void Show(ChartDefinition definition, Plot plot, ChartViewport? view)
+    {
+        if (view is null) return;
+        if (plot.HasX && (!plot.Cut || definition.Facet.SharedX)) plot.X.Show(view.X);
+        if (plot.Cut && !definition.Facet.SharedY) return;
+        if (plot.HasY) plot.Y.Show(view.Y);
+        if (plot.HasRight) plot.Y2.Show(view.Y2);
+    }
+
+    /// <summary>The shapes with something inside the plot, or close to it: a renderer can move the drawing a little before it has the next one.</summary>
+    private static List<ChartNode> Seen(List<ChartNode> nodes, ChartPanel panel)
+    {
+        double wide = (panel.Right - panel.Left) / 2, tall = (panel.Bottom - panel.Top) / 2;
+        return nodes.Where(n =>
+        {
+            var (left, top, right, bottom) = Outlines.Bounds(n);
+            return right >= panel.Left - wide && left <= panel.Right + wide && bottom >= panel.Top - tall && top <= panel.Bottom + tall;
+        }).ToList();
+    }
+
+    private static ChartRectNode? Selection(Plot plot, ChartBrush brush)
+    {
+        var (panel, x, y) = (plot.Panel, brush.X, brush.Y ?? brush.Y2);
+        (double Low, double High) across = (panel.Left, panel.Right), along = (panel.Top, panel.Bottom);
+        if (x is null && y is null) return null;
+        if (x is not null)
+        {
+            if (!plot.HasX || ChartWindows.PlaceOf(plot.X, x) is not { } place) return null;
+            across = place;
+        }
+        if (y is not null)
+        {
+            if (ChartWindows.PlaceOf(brush.Y is not null ? plot.Y : plot.Y2, y) is not { } place) return null;
+            along = place;
+        }
+        return new(across.Low, along.Low, across.High - across.Low, along.High - along.Low) { Style = SelectionStyle };
+    }
+
+    internal static readonly ChartStyle SelectionStyle = new() { Fill = "primary", FillOpacity = 0.14, Stroke = "primary", StrokeOpacity = 0.8 };
 
     private static List<(ChartMark Mark, Action<SceneBuilder> Draw)> Plan(PlanContext plan, IEnumerable<ChartMark> marks) => marks.Select((mark, i) =>
     {
@@ -176,10 +232,11 @@ internal static partial class ChartCompiler
         static bool Out(ChartAxis axis, Domain domain) => !axis.Min.IsNone || !axis.Max.IsNone || (axis.Zero == false && domain.FromZero);
     }
 
-    private static Plot Whole(ChartDefinition definition, CultureInfo culture, PlanContext plan, List<(ChartMark, Action<SceneBuilder>)> draws, double width, double height)
+    private static Plot Whole(ChartDefinition definition, ChartRenderOptions options, CultureInfo culture, PlanContext plan, List<(ChartMark, Action<SceneBuilder>)> draws, double width, double height)
     {
         // A mark with no position (a pie, a treemap) asks nothing of the axes: they are then not drawn.
         var plot = new Plot(plan, draws, plan.X.Place(culture), plan.Left.Place(culture), plan.Right.Place(culture)) { HasX = plan.X.Any, HasY = plan.Left.Any, HasRight = plan.Right.Any };
+        Show(definition, plot, options.Viewport);
         Layout(definition, plot, width, height);
         return plot;
     }
@@ -315,12 +372,12 @@ internal static partial class ChartCompiler
         if (hasRight && (y2.Axis.Grid ?? (!hasY && !y2.Discrete))) Across(plot.Y2Ticks);
         if (hasX && (x.Axis.Grid ?? (!x.Discrete && (hasY || !hasRight ? y : y2).Discrete)))
         {
-            foreach (var t in plot.XTicks) b.Add(new ChartLineNode(Sharp(t.Position), f.Top, Sharp(t.Position), f.Bottom) { Style = t.Zero ? AxisStyle : GridStyle });
+            foreach (var t in plot.XTicks) b.Add(new ChartLineNode(Sharp(t.Position), f.Top, Sharp(t.Position), f.Bottom) { Style = t.Zero ? AxisStyle : GridStyle, Tick = ChartAxes.X });
         }
 
         void Across(IReadOnlyList<AxisTick> ticks)
         {
-            foreach (var t in ticks) b.Add(new ChartLineNode(f.Left, Sharp(t.Position), f.Right, Sharp(t.Position)) { Style = t.Zero ? AxisStyle : GridStyle });
+            foreach (var t in ticks) b.Add(new ChartLineNode(f.Left, Sharp(t.Position), f.Right, Sharp(t.Position)) { Style = t.Zero ? AxisStyle : GridStyle, Tick = ChartAxes.Y });
         }
     }
 
@@ -340,24 +397,24 @@ internal static partial class ChartCompiler
             {
                 if (plot.Tilt)
                 {
-                    b.Add(new ChartTextNode(t.Label, t.Position + 3, f.Bottom + 11) { Anchor = ChartAnchor.End, Rotation = -38 });
+                    b.Add(new ChartTextNode(t.Label, t.Position + 3, f.Bottom + 11) { Anchor = ChartAnchor.End, Rotation = -38, Tick = ChartAxes.X });
                     continue;
                 }
-                b.Add(new ChartTextNode(t.Label, plot.Within(t, width), f.Bottom + 13));
+                b.Add(new ChartTextNode(t.Label, plot.Within(t, width), f.Bottom + 13) { Tick = ChartAxes.X });
             }
         }
         if (hasY && definition.Y.Visible)
         {
             if (b.Y.Discrete && !bare && !xTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Left) > 1)) b.Add(new ChartLineNode(Sharp(f.Left), f.Top, Sharp(f.Left), f.Bottom) { Style = AxisStyle });
-            foreach (var t in plot.LabelY ? yTicks : []) b.Add(new ChartTextNode(t.Label, f.Left - 8, t.Position) { Anchor = ChartAnchor.End, Color = leftColor });
+            foreach (var t in plot.LabelY ? yTicks : []) b.Add(new ChartTextNode(t.Label, f.Left - 8, t.Position) { Anchor = ChartAnchor.End, Color = leftColor, Tick = ChartAxes.Y });
         }
         if (hasRight && definition.Y2.Visible)
         {
             foreach (var t in y2Ticks)
             {
                 // The grid is that of the other axis: a short line says where each value of this one is.
-                if (hasY && definition.Y2.Grid != true) b.Add(new ChartLineNode(f.Right, Sharp(t.Position), f.Right + 4, Sharp(t.Position)) { Style = AxisStyle });
-                if (plot.LabelY2) b.Add(new ChartTextNode(t.Label, f.Right + 8, t.Position) { Anchor = ChartAnchor.Start, Color = rightColor });
+                if (hasY && definition.Y2.Grid != true) b.Add(new ChartLineNode(f.Right, Sharp(t.Position), f.Right + 4, Sharp(t.Position)) { Style = AxisStyle, Tick = ChartAxes.Y });
+                if (plot.LabelY2) b.Add(new ChartTextNode(t.Label, f.Right + 8, t.Position) { Anchor = ChartAnchor.Start, Color = rightColor, Tick = ChartAxes.Y });
             }
         }
         if (!plot.Cut) AxisTitles(b.Add, definition, plot, plot.Panel, leftColor, rightColor, width, height);

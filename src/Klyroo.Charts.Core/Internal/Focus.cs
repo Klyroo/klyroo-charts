@@ -12,6 +12,27 @@ internal static class Focus
             .ToList();
     }
 
+    /// <summary>The values a zoom leaves on screen. In a column or a row, one that is out of it in the other direction stays, at the edge: its series is still named.</summary>
+    public static List<ChartPoint> Seen(List<ChartPoint> points, ChartFocus focus, IReadOnlyList<ChartPanel> panels) => points
+        .Where(p =>
+        {
+            var panel = panels[p.Panel];
+            // A shape that is partly out can still be touched.
+            if (focus == ChartFocus.Nearest && p.Hit is { Sector: false } hit) return hit.A < panel.Right && hit.A + hit.C > panel.Left && hit.B < panel.Bottom && hit.B + hit.D > panel.Top;
+            return (focus == ChartFocus.Y || Inside(focus == ChartFocus.X ? p.Along ?? p.X : p.X, panel.Left, panel.Right))
+                && (focus == ChartFocus.X || Inside(focus == ChartFocus.Y ? p.Along ?? p.Y : p.Y, panel.Top, panel.Bottom));
+        })
+        .Select(p =>
+        {
+            var panel = panels[p.Panel];
+            // Its marker would be on the edge, where the value is not.
+            var whole = Inside(p.X, panel.Left, panel.Right) && Inside(p.Y, panel.Top, panel.Bottom);
+            return p with { X = Math.Clamp(p.X, panel.Left, panel.Right), Y = Math.Clamp(p.Y, panel.Top, panel.Bottom), Marker = p.Marker && whole };
+        })
+        .ToList();
+
+    private static bool Inside(double at, double low, double high) => at >= low - 0.5 && at <= high + 0.5;
+
     /// <summary>Whether the chart is cut, even in a single panel: a filter can leave one.</summary>
     public static bool Cut(IReadOnlyList<ChartPanel> panels) => !panels[0].Value.IsNone;
 

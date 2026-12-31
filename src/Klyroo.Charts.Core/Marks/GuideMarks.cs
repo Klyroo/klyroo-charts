@@ -34,18 +34,20 @@ public sealed record RuleMark : ChartMark
             var scale = _vertical ? b.X : b.Y;
             if (scale.At(_from) is not { } a || scale.At(_to) is not { } z) return;
             var f = b.Frame;
+            // Past the sides of a plot that shows a part of an axis, for a drawing that is moved before the next one is there.
+            double wide = b.X.Zoomed ? (f.Right - f.Left) / 2 : 0, tall = b.Y.Zoomed ? (f.Bottom - f.Top) / 2 : 0;
             if (_band)
             {
                 // Over categories, a band covers the whole of the first and of the last one.
                 var half = scale is DiscreteScale d ? d.Step / 2 : 0;
                 double low = Math.Min(a, z) - half, size = Math.Abs(z - a) + 2 * half;
-                var (x, y, w, h) = _vertical ? (low, f.Top, size, f.Bottom - f.Top) : (f.Left, low, f.Right - f.Left, size);
+                var (x, y, w, h) = _vertical ? (low, f.Top - tall, size, f.Bottom - f.Top + 2 * tall) : (f.Left - wide, low, f.Right - f.Left + 2 * wide, size);
                 b.Add(new ChartRectNode(x, y, w, h) { Style = new() { Fill = color, FillOpacity = 0.1 } });
-                if (Label is not null) b.Add(new ChartTextNode(ChartText.Fit(Label, _vertical ? Math.Max(40, w - 6) : w - 12), _vertical ? x + w / 2 : f.Right - 6, _vertical ? f.Top + 9 : y + Math.Min(h / 2, 10)) { Anchor = _vertical ? ChartAnchor.Middle : ChartAnchor.End, Color = color, Strong = true, Over = ChartColor.Background });
+                if (Label is not null) b.Add(new ChartTextNode(ChartText.Fit(Label, _vertical ? Math.Max(40, w - 6) : f.Right - f.Left - 12), _vertical ? x + w / 2 : f.Right - 6, _vertical ? f.Top + 9 : y + Math.Min(h / 2, 10)) { Anchor = _vertical ? ChartAnchor.Middle : ChartAnchor.End, Color = color, Strong = true, Over = ChartColor.Background });
                 return;
             }
             var style = new ChartStyle { Stroke = color, StrokeWidth = 1.5, Dash = [5, 4] };
-            b.Add((_vertical ? new ChartLineNode(a, f.Top, a, f.Bottom) : new ChartLineNode(f.Left, a, f.Right, a)) with { Style = style });
+            b.Add((_vertical ? new ChartLineNode(a, f.Top - tall, a, f.Bottom + tall) : new ChartLineNode(f.Left - wide, a, f.Right + wide, a)) with { Style = style });
             if (Label is null) return;
             if (_vertical)
             {

@@ -22,6 +22,9 @@ internal sealed class Plot(PlanContext plan, List<(ChartMark Mark, Action<SceneB
     public IReadOnlyList<AxisTick> Y2Ticks { get; set; } = [];
     public bool Tilt { get; set; }
 
+    /// <summary>Whether it shows a part of an axis.</summary>
+    public bool Zoomed => x.Zoomed || y.Zoomed || y2.Zoomed;
+
     /// <summary>Whether this is a panel of a chart that is cut.</summary>
     public bool Cut { get; init; }
     /// <summary>Whether the axes write their labels here. Panels that share an axis have them once, at the edge.</summary>
@@ -74,6 +77,7 @@ internal static partial class ChartCompiler
             HasY = whole.Left.Any,
             HasRight = whole.Right.Any,
         }).ToList();
+        foreach (var plot in plots) Show(definition, plot, options.Viewport);
         LayoutPanels(definition, plots, facets, culture, width, height);
         return plots;
     }
@@ -114,7 +118,7 @@ internal static partial class ChartCompiler
                 var from = top + PanelTitle + i / columns * (plotHeight + PanelTitle + between);
                 if (hasLeft) plots[i].YTicks = YTicks(plots[i].Y, from, from + plotHeight);
                 if (hasRight) plots[i].Y2Ticks = YTicks(plots[i].Y2, from, from + plotHeight);
-                plots[i].Panel = new(facet.Text(facets[i], culture), facets[i], 0, from, 0, from + plotHeight) { Bleed = Cuts(definition, plots[i].Plan, ChartYAxis.Primary) || Cuts(definition, plots[i].Plan, ChartYAxis.Secondary) ? 0 : PanelBleed };
+                plots[i].Panel = new(facet.Text(facets[i], culture), facets[i], 0, from, 0, from + plotHeight) { Bleed = plots[i].Zoomed || Cuts(definition, plots[i].Plan, ChartYAxis.Primary) || Cuts(definition, plots[i].Plan, ChartYAxis.Secondary) ? 0 : PanelBleed };
             }
             for (var c = 0; c < columns; c++)
             {

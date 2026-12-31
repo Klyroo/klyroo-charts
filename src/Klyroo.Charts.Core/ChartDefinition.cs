@@ -218,6 +218,15 @@ public sealed record ChartDefinition
     /// <summary>What the pointer and the arrow keys move between.</summary>
     public ChartFocus Focus { get; init; }
 
+    /// <summary>
+    /// The directions the reader can zoom and move in (<see cref="ChartAxes.None"/> by default), with the wheel, two fingers, the keyboard or the buttons under the chart. A
+    /// direction without an axis, or with one the panels do not share, stays as it is.
+    /// </summary>
+    public ChartAxes Zoom { get; init; }
+
+    /// <summary>The directions the reader can select in by drawing over the chart (<see cref="ChartAxes.None"/> by default). The renderer says what was selected.</summary>
+    public ChartAxes Brush { get; init; }
+
     /// <summary>Whether to show the legend. By default it shows for several series and for a scale of numbers.</summary>
     public bool? Legend { get; init; }
 
@@ -249,6 +258,12 @@ public sealed record ChartRenderOptions
 
     /// <summary>Gives every series a texture, a dash and a symbol as well as a color, whatever <see cref="ChartColorScale.Patterns"/> says.</summary>
     public bool Patterns { get; init; }
+
+    /// <summary>The part of the chart to show, or null for all of it. It works without <see cref="ChartDefinition.Zoom"/>, which is about what the reader can do.</summary>
+    public ChartViewport? Viewport { get; init; }
+
+    /// <summary>A selection to show over the chart, or null.</summary>
+    public ChartBrush? Brush { get; init; }
 
     /// <summary>The words the chart writes by itself.</summary>
     public ChartTexts Texts { get; init; } = new();
@@ -298,6 +313,34 @@ public sealed record ChartTexts
     public string PanelHint { get; init; } = "The up and down arrow keys move between panels.";
     /// <summary>The same in a chart read from top to bottom, such as one of horizontal bars.</summary>
     public string PanelHintRows { get; init; } = "The left and right arrow keys move between panels.";
+    /// <summary>The button that zooms in.</summary>
+    public string ZoomIn { get; init; } = "Zoom in";
+    /// <summary>The button that zooms out.</summary>
+    public string ZoomOut { get; init; } = "Zoom out";
+    /// <summary>The button that shows the whole chart again.</summary>
+    public string ResetZoom { get; init; } = "Reset zoom";
+    /// <summary>The button that moves a zoomed chart to the left.</summary>
+    public string MoveLeft { get; init; } = "Move left";
+    /// <summary>The button that moves a zoomed chart to the right.</summary>
+    public string MoveRight { get; init; } = "Move right";
+    /// <summary>The button that moves a zoomed chart up.</summary>
+    public string MoveUp { get; init; } = "Move up";
+    /// <summary>The button that moves a zoomed chart down.</summary>
+    public string MoveDown { get; init; } = "Move down";
+    /// <summary>The keys that zoom, for a screen reader.</summary>
+    public string ZoomHint { get; init; } = "Plus and minus zoom, Page Up and Page Down move, 0 shows everything.";
+    /// <summary>The keys that select a range, for a screen reader.</summary>
+    public string BrushHint { get; init; } = "Shift with an arrow key selects a range, Escape clears it.";
+    /// <summary>A range of an axis. {0} its first value, {1} its last value.</summary>
+    public string RangeOf { get; init; } = "{0} to {1}";
+    /// <summary>What a zoom leaves on screen. {0} the ranges, each in <see cref="RangeOf"/>.</summary>
+    public string Showing { get; init; } = "Showing {0}.";
+    /// <summary>What a screen reader hears when the zoom is reset.</summary>
+    public string ShowingAll { get; init; } = "Showing the whole chart.";
+    /// <summary>What a selection holds. {0} the ranges, each in <see cref="RangeOf"/>.</summary>
+    public string Selected { get; init; } = "Selected {0}.";
+    /// <summary>What a screen reader hears when the selection is cleared.</summary>
+    public string SelectionCleared { get; init; } = "Selection cleared.";
     /// <summary>The header of the first column of the data table when the axis has no label.</summary>
     public string Category { get; init; } = "Category";
     /// <summary>The name of the values when neither the axis nor a series names them.</summary>

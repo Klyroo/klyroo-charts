@@ -1,3 +1,6 @@
+using System.Globalization;
+using Klyroo.Charts.Internal;
+
 namespace Klyroo.Charts;
 
 /// <summary>How a shape is painted.</summary>
@@ -32,6 +35,9 @@ public abstract record ChartNode
 {
     /// <summary>The position in <see cref="ChartScene.Points"/> of the value this shape stands for, or -1.</summary>
     public int Point { get; init; } = -1;
+
+    // The axis a grid line or a label marks a value of: it moves with that axis.
+    internal ChartAxes Tick { get; init; }
 }
 
 /// <summary>A shape with a style.</summary>
@@ -103,6 +109,8 @@ public enum ChartLayerKind
     Mark,
     /// <summary>The lines, labels and titles of the axes.</summary>
     Axis,
+    /// <summary>The rectangle of a selection: see <see cref="ChartRenderOptions.Brush"/>.</summary>
+    Brush,
 }
 
 /// <summary>Shapes drawn together.</summary>
@@ -305,6 +313,109 @@ public sealed record ChartScene
     public ChartTable Table { get; init; } = new([], []);
     /// <summary>Whether there is nothing to draw: no row, or no row with a value.</summary>
     public bool IsEmpty { get; init; }
+
+    /// <summary>The part of the chart that shows, or null for all of it. Its ranges are those the scales could take: whole categories, and no further than the axis goes.</summary>
+    public ChartViewport? Viewport { get; init; }
+    /// <summary>The selection that shows, or null.</summary>
+    public ChartBrush? Brush { get; init; }
+    /// <summary>The directions of <see cref="ChartDefinition.Zoom"/> that have an axis every panel shares.</summary>
+    public ChartAxes Zoomable { get; init; }
+    /// <summary>The directions of <see cref="ChartDefinition.Brush"/> that have an axis.</summary>
+    public ChartAxes Brushable { get; init; }
+
+    internal IReadOnlyList<Plot> Plots { get; init; } = [];
+    internal ChartTexts Texts { get; init; } = new();
+    internal CultureInfo Culture { get; init; } = CultureInfo.InvariantCulture;
+
+    // The left axis stands for both: they move together.
+    internal ChartWindow? WindowX => Plots is [{ HasX: true } plot, ..] ? ChartWindow.Of(plot.X) : null;
+    internal ChartWindow? WindowY => Plots is [{ HasY: true } left, ..] ? ChartWindow.Of(left.Y) : Plots is [{ HasRight: true } right, ..] ? ChartWindow.Of(right.Y2) : null;
+
+    // Whether there is a part smaller than the one that shows.
+    internal bool CanZoomIn => (Zoomable.HasFlag(ChartAxes.X) && WindowX is { } x && x.To - x.From > x.Least + 1e-9) || (Zoomable.HasFlag(ChartAxes.Y) && WindowY is { } y && y.To - y.From > y.Least + 1e-9);
+
+    /// <summary>What shows, in a sentence for a screen reader.</summary>
+    internal string ViewText => Viewport is { } view ? string.Format(Culture, Texts.Showing, RangesOf(view.X, view.Y, view.Y2)) : Texts.ShowingAll;
+
+    /// <summary>What is selected, in a sentence for a screen reader.</summary>
+    internal string BrushText => Brush is not { } brush ? Texts.SelectionCleared
+        : string.Format(Culture, Texts.Selected, Panels.FirstOrDefault(p => !brush.Facet.IsNone && p.Value == brush.Facet) is { } panel ? $"{panel.Title}, {RangesOf(brush.X, brush.Y, brush.Y2)}" : RangesOf(brush.X, brush.Y, brush.Y2));
+
+    /// <summary>The value of the x axis at a position: a number, a date, or the category whose band it is in. No value outside the plot, or in a chart without an x axis.</summary>
+    /// <param name="x">The x in the scene.</param>
+    /// <param name="panel">The position in <see cref="Panels"/> of the panel to read.</param>
+    public ChartValue InvertX(double x, int panel = 0) => Plots[panel] is { HasX: true } plot ? plot.X.Invert(x) : default;
+
+    /// <summary>The value of a y axis at a position.</summary>
+    /// <param name="y">The y in the scene.</param>
+    /// <param name="axis">The axis on the left, or the one on the right.</param>
+    /// <param name="panel">The position in <see cref="Panels"/> of the panel to read.</param>
+    public ChartValue InvertY(double y, ChartYAxis axis = ChartYAxis.Primary, int panel = 0) =>
+        axis == ChartYAxis.Primary ? Plots[panel] is { HasY: true } left ? left.Y.Invert(y) : default : Plots[panel] is { HasRight: true } right ? right.Y2.Invert(y) : default;
+
+    /// <summary>What shows after a zoom, in the directions of <see cref="Zoomable"/>: give it to <see cref="ChartRenderOptions.Viewport"/>.</summary>
+    /// <param name="factor">How much larger the drawing gets: 2 shows half as much, 0.5 twice as much.</param>
+    /// <param name="x">The x in the scene that stays in place, or null for the middle.</param>
+    /// <param name="y">The y in the scene that stays in place, or null for the middle.</param>
+    /// <returns>The new viewport, or null when all of the chart shows.</returns>
+    public ChartViewport? Zoom(double factor, double? x = null, double? y = null)
+    {
+        if (!(factor > 0) || !double.IsFinite(factor)) throw new ArgumentOutOfRangeException(nameof(factor), factor, "The factor of a zoom is a positive number.");
+        var panel = Panels[PanelAt(x ?? PlotLeft, y ?? PlotTop)];
+        return Show(WindowX?.Zoom(factor, Share(x, panel.Left, panel.Right)), WindowY?.Zoom(factor, Share(y, panel.Top, panel.Bottom)));
+
+        static double Share(double? at, double low, double high) => at is { } place ? Math.Clamp((place - low) / Math.Max(1, high - low), 0, 1) : 0.5;
+    }
+
+    /// <summary>What shows after a move, in the directions of <see cref="Zoomable"/>. It stops at the ends of the axes.</summary>
+    /// <param name="x">How far to the right, as a share of what shows: 0.5 is half of it.</param>
+    /// <param name="y">How far down.</param>
+    /// <returns>The new viewport, or null when all of the chart shows.</returns>
+    public ChartViewport? Pan(double x, double y = 0) => Show(WindowX?.Pan(x), WindowY?.Pan(y));
+
+    /// <summary>The selection between two positions, in the directions of <see cref="Brushable"/>: give it to <see cref="ChartRenderOptions.Brush"/>. It stays in the panel of the first one.</summary>
+    /// <param name="x1">The x of a corner in the scene.</param>
+    /// <param name="y1">The y of that corner.</param>
+    /// <param name="x2">The x of the opposite corner.</param>
+    /// <param name="y2">The y of the opposite corner.</param>
+    /// <returns>The selection, or null when the chart has no direction to select in.</returns>
+    public ChartBrush? Select(double x1, double y1, double x2, double y2)
+    {
+        if (Brushable == ChartAxes.None) return null;
+        var plot = Plots[PanelAt(x1, y1)];
+        var tall = Brushable.HasFlag(ChartAxes.Y);
+        return new()
+        {
+            X = Brushable.HasFlag(ChartAxes.X) ? ChartWindows.Between(plot.X, x1, x2) : null,
+            Y = tall && plot.HasY ? ChartWindows.Between(plot.Y, y1, y2) : null,
+            Y2 = tall && plot.HasRight ? ChartWindows.Between(plot.Y2, y1, y2) : null,
+            Facet = plot.Panel.Value,
+        };
+    }
+
+    // A direction the reader cannot zoom in keeps what the app shows of it.
+    internal ChartViewport? Show(ChartWindow? x, ChartWindow? y)
+    {
+        var plot = Plots[0];
+        bool wide = Zoomable.HasFlag(ChartAxes.X), tall = Zoomable.HasFlag(ChartAxes.Y);
+        var next = new ChartViewport
+        {
+            X = wide && x is { } across ? ChartWindows.RangeOf(plot.X, across) : Viewport?.X,
+            Y = tall && y is { } along && plot.HasY ? ChartWindows.RangeOf(plot.Y, along) : Viewport?.Y,
+            Y2 = tall && y is { } right && plot.HasRight ? ChartWindows.RangeOf(plot.Y2, right) : Viewport?.Y2,
+        };
+        return next is { X: null, Y: null, Y2: null } ? null : next;
+    }
+
+    private string RangesOf(ChartRange? x, ChartRange? y, ChartRange? y2)
+    {
+        var plot = Plots[0];
+        return string.Join(", ", new (ChartRange? Range, PlacedScale Scale)[] { (x, plot.X), (y, plot.Y), (y2, plot.Y2) }.Where(r => r.Range is not null).Select(r =>
+        {
+            var (from, to) = (r.Scale.Text(r.Range!.From), r.Scale.Text(r.Range.To));
+            return from == to ? from : string.Format(Culture, Texts.RangeOf, from, to);
+        }));
+    }
 
     /// <summary>The tooltip for a position, or -1: the item under it, else the nearest column, row or item within reach.</summary>
     /// <param name="x">The x in the scene.</param>

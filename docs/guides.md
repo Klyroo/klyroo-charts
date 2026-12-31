@@ -372,6 +372,94 @@ builder.Services.AddKlyrooCharts(options => options.Plot.Slot("legend", "justify
 
 In a chart with several series, the keyboard picks a whole column: `Point` is then null, and `Row<T>()` gives the row of its first value. Read `Group.Points` when you need all of them.
 
+### Zoom and move
+
+`Zoom` of a chart says in which directions it zooms: `X`, `Y` or `XY`.
+
+```csharp
+var chart = new ChartDefinition
+{
+    Marks = [Mark.LineY(readings, r => r.Time, r => r.Value)],
+    Zoom = ChartAxes.X,
+};
+```
+
+It needs an interactive render mode. The buttons under the chart do everything the gestures do:
+
+| | Pointer | Touch | Keyboard, with the focus on the chart |
+| :--- | :--- | :--- | :--- |
+| Zoom | the wheel with Ctrl or ⌘, or alone once the chart has the focus | two fingers | `+` and `-` |
+| Move | drag | one finger | Page Up and Page Down, with Shift for up and down |
+| Show everything | double-click | the button | `0` |
+
+The wheel alone scrolls the page as long as the reader is not in the chart. The arrow keys go on past the edge, and the chart follows. A scale of categories shows whole ones. A chart with panels zooms all of them, in the directions they share.
+
+The data table and the description keep all the data: a zoom changes what is on screen, not what the chart says.
+
+### Control the zoom from C#
+
+`Viewport` is the part that shows, in values of your data, or null for all of it. Bind it to follow the reader, or to change it yourself:
+
+```razor
+<KlyPlot Definition="_chart" @bind-Viewport="_view" ZoomControls="false" />
+<KlyButton OnClick="LastMonth">Last month</KlyButton>
+<KlyButton OnClick="() => _view = null">Everything</KlyButton>
+
+@code {
+    private ChartViewport? _view;
+
+    private void LastMonth() => _view = new() { X = new(DateTime.Today.AddMonths(-1), DateTime.Today) };
+}
+```
+
+A `ChartRange` has two ends, dates, numbers or categories, and an axis without one shows all of it. `ZoomControls="false"` removes the buttons: do it only when the page has its own, for readers who cannot drag or pinch. Without `Zoom`, `Viewport` still chooses what the chart shows, also in static SSR.
+
+### Select a range
+
+`Brush` lets the reader draw over the chart, across `X`, `Y` or `XY`. The selection comes in values of your data:
+
+```razor
+<KlyPlot Definition="_chart" @bind-Brush="_brush" />
+<p>@_sales.Count(s => _brush?.X is not { } range || range.Contains(s.Day)) sales</p>
+
+@code {
+    private ChartBrush? _brush;
+    private readonly ChartDefinition _chart = new() { Marks = [Mark.LineY(_sales, s => s.Day, s => s.Revenue)], Brush = ChartAxes.X };
+}
+```
+
+With the keyboard, Shift and an arrow key select from the current value, and Escape clears. A click beside the selection clears it too. On categories, `Values` of the range lists those inside. In a chart with panels, `Facet` is the value of the panel.
+
+A chart can have both options: a drag then selects, and Shift with a drag, or two fingers, moves. Selecting with the pointer takes a drag, so for a range that readers must set, put two fields beside the chart and bind them to the same value.
+
+### Zoom a chart from an overview
+
+The selection of a small chart is the viewport of a large one:
+
+```razor
+<KlyPlot Definition="_detail" Viewport="_view" ViewportChanged="v => _view = v" AriaLabel="Price" />
+<KlyPlot Definition="_overview" Height="90" AriaLabel="Period shown"
+         Brush="@(_view is null ? null : new() { X = _view.X })"
+         BrushChanged="b => _view = b is null ? null : new() { X = b.X }" />
+
+@code {
+    private ChartViewport? _view;
+
+    private static readonly ChartDefinition _detail = new()
+    {
+        Marks = [Mark.LineY(_prices, p => p.Day, p => p.Close)],
+        Zoom = ChartAxes.X,
+    };
+
+    private static readonly ChartDefinition _overview = new()
+    {
+        Marks = [Mark.AreaY(_prices, p => p.Day, p => p.Close)],
+        Y = new() { Visible = false, Grid = false },
+        Brush = ChartAxes.X,
+    };
+}
+```
+
 ### Change what the pointer finds
 
 `Focus = ChartFocus.X` gathers every value at one position in a tooltip, and `ChartFocus.Nearest` finds one item. `ChartFocus.None` removes the tooltip and the arrow keys: the description and the table stay.
@@ -408,7 +496,7 @@ var theme = ChartSvgTheme.Light.With("chart-1", "#0f766e");
 var svg = ChartSvg.Write(chart.Render(800, 400), theme, "Revenue by region");
 ```
 
-The texts of the data are escaped. The export uses the default colors of Klyroo.UI: a theme of your own does not reach it, so give it your brand colors with `With`.
+`ChartRenderOptions` takes a `Viewport` and a `Brush`, to export what is on screen. The texts of the data are escaped. The export uses the default colors of Klyroo.UI: a theme of your own does not reach it, so give it your brand colors with `With`.
 
 ## Test a chart
 

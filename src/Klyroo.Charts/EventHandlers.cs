@@ -22,8 +22,46 @@ public sealed class KlyResizeEventArgs : EventArgs
     public int Width { get; set; }
 }
 
-/// <summary>Blazor event bindings for plot selection and responsive sizing.</summary>
+/// <summary>Payload of the <c>kly-view</c> browser event raised by <see cref="KlyPlot"/> while the reader zooms or moves: the part of each axis to show, as shares of all of it.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public sealed class KlyViewEventArgs : EventArgs
+{
+    /// <summary>The left end of the x axis, or null when it does not change.</summary>
+    public double? Left { get; set; }
+    /// <summary>The right end of the x axis.</summary>
+    public double? Right { get; set; }
+    /// <summary>The top end of the y axis, or null when it does not change.</summary>
+    public double? Top { get; set; }
+    /// <summary>The bottom end of the y axis.</summary>
+    public double? Bottom { get; set; }
+    /// <summary>The number of the request, which the next drawing gives back.</summary>
+    public int Request { get; set; }
+    /// <summary>Whether the gesture is over.</summary>
+    public bool Done { get; set; }
+}
+
+/// <summary>Payload of the <c>kly-brush</c> browser event raised by <see cref="KlyPlot"/> when the reader selects: two corners in the drawing.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public sealed class KlyBrushEventArgs : EventArgs
+{
+    /// <summary>The x of the first corner.</summary>
+    public double X1 { get; set; }
+    /// <summary>The y of the first corner.</summary>
+    public double Y1 { get; set; }
+    /// <summary>The x of the second corner.</summary>
+    public double X2 { get; set; }
+    /// <summary>The y of the second corner.</summary>
+    public double Y2 { get; set; }
+    /// <summary>Whether the selection is cleared: the corners are then not used.</summary>
+    public bool Clear { get; set; }
+    /// <summary>The number of the request, which the next drawing gives back.</summary>
+    public int Request { get; set; }
+}
+
+/// <summary>Blazor event bindings of <see cref="KlyPlot"/>: what is picked, the width, the zoom and the selection.</summary>
 [EventHandler("onklypick", typeof(KlyPickEventArgs), enableStopPropagation: true, enablePreventDefault: true)]
 [EventHandler("onklyresize", typeof(KlyResizeEventArgs), enableStopPropagation: true, enablePreventDefault: true)]
+[EventHandler("onklyview", typeof(KlyViewEventArgs), enableStopPropagation: true, enablePreventDefault: true)]
+[EventHandler("onklybrush", typeof(KlyBrushEventArgs), enableStopPropagation: true, enablePreventDefault: true)]
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class EventHandlers;

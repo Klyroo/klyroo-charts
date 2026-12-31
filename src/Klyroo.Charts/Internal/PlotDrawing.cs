@@ -10,6 +10,7 @@ internal sealed class PlotDrawing : IComponent
     private RenderHandle _handle;
     private ChartScene? _scene;
     private string _id = "";
+    private bool _moves;
 
     public void Attach(RenderHandle renderHandle) => _handle = renderHandle;
 
@@ -17,9 +18,11 @@ internal sealed class PlotDrawing : IComponent
     {
         var scene = parameters.GetValueOrDefault<ChartScene>("Scene")!;
         _id = parameters.GetValueOrDefault<string>("Id")!;
-        if (!ReferenceEquals(scene, _scene))
+        // Whether the browser moves the drawing while it waits for the next one.
+        var moves = parameters.GetValueOrDefault<bool>("Moves");
+        if (!ReferenceEquals(scene, _scene) || moves != _moves)
         {
-            _scene = scene;
+            (_scene, _moves) = (scene, moves);
             _handle.Render(Build);
         }
         return Task.CompletedTask;
@@ -53,16 +56,37 @@ internal sealed class PlotDrawing : IComponent
             b.OpenElement(20, "g");
             b.AddAttribute(21, "data-layer", layer.Name);
             if (layer.Kind == ChartLayerKind.Mark) b.AddAttribute(24, "data-mark", "");
-            if (layer.Clip)
+            var moves = _moves && layer.Kind is ChartLayerKind.Mark or ChartLayerKind.Brush;
+            if (_moves && scene.Panels.Count > 1) b.AddAttribute(25, "data-panel", layer.Panel);
+            if (layer.Clip || moves)
             {
                 // A group of its own: the entrance of a mark has another clip.
-                b.OpenElement(25, "g");
-                b.AddAttribute(26, "clip-path", $"url(#{ClipId(layer.Panel)})");
+                b.OpenElement(26, "g");
+                b.AddAttribute(27, layer.Clip ? "clip-path" : "data-clip", $"url(#{ClipId(layer.Panel)})");
             }
-            b.OpenRegion(27);
-            foreach (var node in layer.Nodes) Node(b, node, _id);
+            if (moves)
+            {
+                b.OpenElement(28, "g");
+                b.AddAttribute(29, "data-move", "");
+            }
+            b.OpenRegion(30);
+            foreach (var node in layer.Nodes)
+            {
+                if (_moves && node.Tick != ChartAxes.None)
+                {
+                    b.OpenElement(32, "g");
+                    b.AddAttribute(33, "data-tick", node.Tick == ChartAxes.X ? "x" : "y");
+                    b.OpenRegion(34);
+                    Node(b, node, _id);
+                    b.CloseRegion();
+                    b.CloseElement();
+                    continue;
+                }
+                Node(b, node, _id);
+            }
             b.CloseRegion();
-            if (layer.Clip) b.CloseElement();
+            if (moves) b.CloseElement();
+            if (layer.Clip || moves) b.CloseElement();
             b.CloseElement();
         }
     }

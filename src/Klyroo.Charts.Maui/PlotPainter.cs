@@ -6,12 +6,13 @@ namespace Klyroo.Charts.Maui;
 internal static class PlotPainter
 {
     /// <summary>Draws a scene. With a group in focus, the shapes of the other values fade.</summary>
-    public static void Draw(ICanvas canvas, ChartScene scene, ChartFocusGroup? focus = null)
+    public static void Draw(ICanvas canvas, ChartScene scene, ChartFocusGroup? focus = null, bool selection = true)
     {
         // The values of a line or a surface have markers instead.
         var bright = focus is null || (scene.Focus is ChartFocus.X or ChartFocus.Y && focus.Points.Any(p => p.Marker)) ? null : focus.Points.Select(p => p.Index).ToHashSet();
         foreach (var layer in scene.Layers)
         {
+            if (layer.Kind == ChartLayerKind.Brush && !selection) continue;
             canvas.SaveState();
             if (layer.Clip)
             {

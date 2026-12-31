@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using MauiGrid = Microsoft.Maui.Controls.Grid;
 
 namespace Klyroo.Charts.Maui.Tests;
 
@@ -145,6 +146,142 @@ public class KlyPlotTests
         plot.Canvas.Touch([new((float)scene.Panels[1].Left + 3, 100)], false);
         Assert.Equal("B · Jan", scene.Groups[plot.Canvas.Active].Title);
         plot.Canvas.Draw(new RecordingCanvas(), new RectF(0, 0, 400, 300));
+    }
+
+    private static readonly ChartDefinition Wide = new() { Marks = [Mark.LineY(Enumerable.Range(0, 101), i => i, i => i % 7)], X = new() { Nice = false } };
+
+    private static PointF[] At(params (double X, double Y)[] points) => [.. points.Select(p => new PointF((float)p.X, (float)p.Y))];
+
+    [Fact]
+    public void Two_fingers_zoom_and_one_moves_what_is_zoomed()
+    {
+        var plot = new KlyPlot { Definition = Wide with { Zoom = ChartAxes.X } };
+        var changes = new List<ChartViewport?>();
+        plot.ViewportChanged += (_, v) => changes.Add(v);
+        var canvas = plot.Canvas;
+        var all = canvas.SceneFor(400, 300);
+        double middle = (all.PlotLeft + all.PlotRight) / 2, half = (all.PlotRight - all.PlotLeft) / 2;
+
+        // With nothing to move to, a finger reads the values.
+        canvas.Press(At((middle, 100)));
+        canvas.Touch(At((middle + 60, 100)), false);
+        Assert.True(canvas.Active >= 0);
+        Assert.Null(plot.Viewport);
+        canvas.Touch(At((middle + 60, 100)), true);
+
+        // From a quarter of the plot to half of it, around the middle: half as much shows.
+        canvas.Press(At((middle - half / 4, 100)));
+        canvas.Touch(At((middle - half / 4, 100), (middle + half / 4, 100)), false);
+        canvas.Touch(At((middle - half / 2, 100), (middle + half / 2, 100)), false);
+        Assert.Equal(-1, canvas.Active);
+        Assert.Equal(25, plot.Viewport!.X!.From.Number, 0.5);
+        Assert.Equal(75, plot.Viewport.X.To.Number, 0.5);
+        Assert.Null(plot.Viewport.Y);
+        // The finger that stays does nothing more, until it lifts.
+        canvas.Touch(At((middle + 90, 100)), false);
+        canvas.Touch(At((middle + 90, 100)), true);
+        Assert.Equal(25, plot.Viewport.X.From.Number, 0.5);
+
+        // One finger to the left by half of the plot: later values come.
+        canvas.SceneFor(400, 300);
+        canvas.Press(At((middle, 100)));
+        canvas.Touch(At((middle - half, 102)), false);
+        canvas.Touch(At((middle - half, 102)), true);
+        Assert.Equal(50, plot.Viewport.X.From.Number, 0.5);
+        Assert.Equal(100, plot.Viewport.X.To.Number, 0.5);
+        Assert.Equal(plot.Viewport, changes[^1]);
+    }
+
+    [Fact]
+    public void A_finger_that_goes_the_other_way_is_for_the_page()
+    {
+        var plot = new KlyPlot { Definition = Wide with { Zoom = ChartAxes.X }, Viewport = new() { X = new(20, 40) } };
+        var scene = plot.Canvas.SceneFor(400, 300);
+        plot.Canvas.Press(At((200, 100)));
+        plot.Canvas.Touch(At((205, 160)), false);
+        plot.Canvas.Touch(At((300, 160)), true);
+        Assert.Equal(20, plot.Viewport!.X!.From.Number);
+        Assert.Equal(20, scene.Viewport!.X!.From.Number);
+    }
+
+    [Fact]
+    public void The_buttons_zoom_move_and_reset()
+    {
+        var plot = new KlyPlot { Definition = Wide with { Zoom = ChartAxes.X } };
+        var buttons = plot.ControlsHost.Children.Cast<MauiGrid>().Select(g => (Button)g.Children[0]).ToDictionary(b => SemanticProperties.GetDescription(b));
+        Assert.Equal(["Move left", "Move right", "Zoom out", "Zoom in", "Reset zoom"], buttons.Keys);
+        Assert.Equal(["Zoom in"], buttons.Where(b => b.Value.IsEnabled).Select(b => b.Key));
+        buttons["Zoom in"].SendClicked();
+        Assert.Equal(100 / 1.5, plot.Viewport!.X!.To.Number - plot.Viewport.X.From.Number, 0.5);
+        // The same buttons stay, for the one that has the focus.
+        Assert.Same(buttons["Zoom in"], ((MauiGrid)plot.ControlsHost.Children[3]).Children[0]);
+        buttons["Move right"].SendClicked();
+        Assert.Equal(100, plot.Viewport.X.To.Number, 0.01);
+        Assert.False(buttons["Move right"].IsEnabled);
+        Assert.True(buttons["Move left"].IsEnabled);
+        buttons["Reset zoom"].SendClicked();
+        Assert.Null(plot.Viewport);
+        plot.ZoomControls = false;
+        Assert.False(plot.ControlsHost.IsVisible);
+        Assert.Empty(plot.ControlsHost.Children);
+    }
+
+    [Fact]
+    public void One_finger_selects_and_a_tap_clears()
+    {
+        var plot = new KlyPlot { Definition = Wide with { Brush = ChartAxes.X, Zoom = ChartAxes.X }, Viewport = new() { X = new(0, 50) } };
+        var changes = new List<ChartBrush?>();
+        plot.BrushChanged += (_, b) => changes.Add(b);
+        var canvas = plot.Canvas;
+        var scene = canvas.SceneFor(400, 300);
+        double At50(double share) => scene.PlotLeft + share * (scene.PlotRight - scene.PlotLeft);
+        canvas.Press(At((At50(0.2), 100)));
+        canvas.Touch(At((At50(0.6), 120)), false);
+        // The rectangle follows the finger over the height of the plot, and the app hears of it once.
+        Assert.Equal((float)scene.PlotTop, canvas.Selecting!.Value.Top, 0.01f);
+        Assert.Equal((float)scene.PlotBottom, canvas.Selecting.Value.Bottom, 0.01f);
+        Assert.Empty(changes);
+        canvas.Draw(new RecordingCanvas(), new RectF(0, 0, 400, 300));
+        canvas.Touch(At((At50(0.6), 120)), true);
+        Assert.Null(canvas.Selecting);
+        Assert.Equal(10, plot.Brush!.X!.From.Number, 0.5);
+        Assert.Equal(30, plot.Brush.X.To.Number, 0.5);
+        Assert.Equal(50, plot.Viewport!.X!.To.Number);
+        Assert.Contains(canvas.SceneFor(400, 300).Layers, l => l.Kind == ChartLayerKind.Brush);
+        canvas.Press(At((At50(0.9), 100)));
+        canvas.Touch(At((At50(0.9), 100)), true);
+        Assert.Null(plot.Brush);
+        Assert.Equal(2, changes.Count);
+    }
+
+    [Fact]
+    public void What_shows_and_what_is_selected_bind_both_ways()
+    {
+        var model = new Model { View = new() { X = new(20, 60) } };
+        var plot = new KlyPlot { Definition = Wide with { Zoom = ChartAxes.X }, BindingContext = model };
+        plot.SetBinding(KlyPlot.ViewportProperty, static (Model m) => m.View, mode: BindingMode.TwoWay);
+        Assert.Equal(20, plot.Canvas.SceneFor(400, 300).Viewport!.X!.From.Number);
+        ((Button)((MauiGrid)plot.ControlsHost.Children[^1]).Children[0]).SendClicked();
+        Assert.Null(model.View);
+    }
+
+    internal sealed class Model
+    {
+        public ChartViewport? View { get; set; }
+    }
+
+    [Fact]
+    public void A_chart_without_the_options_has_no_button_and_reads_its_values_under_every_touch()
+    {
+        var plot = new KlyPlot { Definition = Wide };
+        Assert.False(plot.ControlsHost.IsVisible);
+        plot.Canvas.SceneFor(400, 300);
+        plot.Canvas.Press(At((100, 100), (200, 100)));
+        plot.Canvas.Touch(At((60, 100), (300, 100)), false);
+        Assert.Null(plot.Viewport);
+        var first = plot.Canvas.Active;
+        plot.Canvas.Touch(At((300, 100)), false);
+        Assert.True(plot.Canvas.Active > first);
     }
 
     [Fact]

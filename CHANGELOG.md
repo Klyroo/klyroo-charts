@@ -17,6 +17,11 @@ All notable changes to this project are documented in this file. The format is b
 - A second y axis on the right: `Axis = ChartYAxis.Secondary` on a mark, and `ChartDefinition.Y2`. The legend, the tooltip, the table and the description say which series is read on it.
 - Small multiples: `FacetBy` on a mark draws a panel for each value of a field, and `ChartDefinition.Facet` sets the columns, the order, the titles and whether the panels share their axes. The arrow keys, the table and the description know the panels.
 - `ChartScene.Panels` and `PanelAt`, `Panel` on a layer, a point and a group, and `ChartTable.RowHeaders`.
+- Zoom: `ChartDefinition.Zoom` lets the reader zoom and move a chart with the wheel, a drag, two fingers, the keyboard or buttons. `KlyPlot.Viewport` binds the part that shows, in values of the data, and `ZoomControls` removes the buttons. The browser previews a gesture while .NET draws.
+- Selection: `ChartDefinition.Brush` lets the reader select a part of a chart, with the pointer or the keyboard. `KlyPlot.Brush` binds it, in values of the data.
+- `ChartScene.InvertX`, `InvertY`, `Zoom`, `Pan` and `Select`, and `Viewport` and `Brush` of `ChartRenderOptions`, for exports and renderers of your own.
+- The same in .NET MAUI: two fingers zoom, one moves or selects, and `Viewport` and `Brush` bind both ways.
+- `Selection`, `Controls`, `Control` and `ControlIcon` of `KlyPlotUi`.
 - `ChartLegendItem.Text` and `Axis`, and `ChartPoint.Axis`.
 - `KlyrooChartsOptions.Texts`, to change the words of every chart.
 - `KlyPlot.Animate`: the marks draw themselves in when the chart appears, unless the reader asks their system for less motion.

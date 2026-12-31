@@ -149,6 +149,8 @@ public class SecondaryAxisTests : BunitContext
         [
             t => t.SecondarySeries, t => t.SecondaryAxis,
             t => t.Panels, t => t.Panel, t => t.PanelHint, t => t.PanelHintRows,
+            t => t.ZoomIn, t => t.ZoomOut, t => t.ResetZoom, t => t.MoveLeft, t => t.MoveRight, t => t.MoveUp, t => t.MoveDown,
+            t => t.ZoomHint, t => t.BrushHint, t => t.RangeOf, t => t.Showing, t => t.ShowingAll, t => t.Selected, t => t.SelectionCleared,
         ];
         // A word that is the same in two languages.
         string[] same = ["es Panel"];

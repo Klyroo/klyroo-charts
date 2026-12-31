@@ -65,8 +65,9 @@ Text widths are estimated, slightly wide, because the server has no font. Labels
 
 You read a scene in a test, in an export, or in a renderer of your own. `Render` takes a size and, when they matter, `ChartRenderOptions`: the culture, the words the chart writes and the series to leave out.
 
-- `Layers`: each `ChartLayer` holds shapes drawn together, and its `ChartLayerKind` says whether they are the grid, a mark or an axis. A shape is a `ChartNode`: a text, or a `ChartShapeNode` with a style. An outline is a `ChartPath`, made of `ChartPathStep` values whose `ChartPathVerb` is a move, a line, a curve or a close.
+- `Layers`: each `ChartLayer` holds shapes drawn together, and its `ChartLayerKind` says whether they are the grid, a mark, an axis or a selection. A shape is a `ChartNode`: a text, or a `ChartShapeNode` with a style. An outline is a `ChartPath`, made of `ChartPathStep` values whose `ChartPathVerb` is a move, a line, a curve or a close.
 - `Panels`: a `ChartPanel` per plot, with its title and its sides. A chart that is not cut has one. A layer, a point and a group say which panel they are in with `Panel`.
+- `Viewport` and `Brush`: the part that shows and the selection. `InvertX` and `InvertY` give the value at a position, `Zoom` and `Pan` the next viewport and `Select` a selection, for a renderer of your own.
 - `Groups`: each `ChartFocusGroup` is a tooltip, with a `ChartTooltipRow` per line and its text as one sentence. Its `ChartPoint` values have the place, the color and the row of your data, and a `ChartField` for each other thing the tooltip says.
 - `Legend`: a `ChartLegendItem` per series, whose `ChartLegendShape` is a line, a filled square, a symbol, a disc for bubbles or a tint. A chart colored by numbers has a `ChartColorLegend` in `ColorLegend` instead.
 - `Table`: a `ChartTable`. `Rows` are the texts, and `Values` the numbers and dates they were written from, for an export.
@@ -74,13 +75,14 @@ You read a scene in a test, in an export, or in a renderer of your own. `Render`
 
 ## Focus
 
-The pointer and the arrow keys move between **groups**: every value of a column for lines and vertical bars, of a row for horizontal bars, or one item for dots, cells and slices. A group is one tooltip, and one sentence for a screen reader. In Blazor, the groups are written in the page, so the browser answers without asking the server. Only a pick and a new width are sent.
+The pointer and the arrow keys move between **groups**: every value of a column for lines and vertical bars, of a row for horizontal bars, or one item for dots, cells and slices. A group is one tooltip, and one sentence for a screen reader. In Blazor, the groups are written in the page, so the browser answers without asking the server. Only a pick, a new width, a zoom and a selection are sent.
 
 ## Accessibility
 
 - The drawing has a generated name, or yours, and the numbers are in a table: hidden from view by default, visible or behind a button with `Table`.
 - Two series side by side differ in lightness as well as in hue, a gap separates bars, slices and stacked areas, and every shape has a contrast of 3 to 1 with the page. `Patterns` adds a texture, a dash and a symbol to each series, for a print in black and white or readers who need them: see [below](#textures-and-dashes).
 - The chart takes the focus once. The arrow keys, Home and End move, Escape closes the tooltip, and each move is announced.
+- A chart that zooms has a button and a key for each gesture, and one that selects has keys. What shows and what is selected are announced: see [Zoom and move](guides.md#zoom-and-move).
 - A hidden series has its name struck through in the legend, and its button says it is not pressed.
 
 ## Colors on a chart
@@ -113,4 +115,6 @@ builder.Services.AddKlyrooCharts(options => options.Patterns = true);
 - **Colors are names**: `ChartColor` takes a token or `#rrggbb` and nothing else, so a color that comes from data cannot carry CSS into the page.
 - **Still by default**: a chart that moves is harder to read and to test, and some readers cannot stand it. `Animate` draws the marks in once, and never for a reader who asks their system for less motion.
 - **Solid by default**: textures and dashes make a drawing heavier for everyone, so they are a choice. What tells series apart without them is in [Accessibility](#accessibility).
+- **A zoom is drawn by .NET**: while a gesture lasts, the browser moves and stretches the drawing it has, and .NET draws the next one with its ticks. One request is on its way at a time, so a slow connection draws less often and does not fall behind.
+- **The wheel scrolls the page**: a chart that takes it traps the reader. Ctrl, or the focus, says they mean the chart.
 - **The words come from Klyroo.UI**: the description, the hints and the table are in the 12 languages of Klyroo.UI. The native package and the core are in English until you set `ChartTexts`.

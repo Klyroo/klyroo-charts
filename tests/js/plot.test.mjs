@@ -1,7 +1,7 @@
 // The browser part of KlyPlot: node --test tests/js/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupAt, panelAt, pointAt, sentence, step, fit } from '../../src/Klyroo.Charts/wwwroot/Klyroo.Charts.lib.module.js';
+import { groupAt, panelAt, pointAt, sentence, step, fit, grip, shift, around } from '../../src/Klyroo.Charts/wwwroot/Klyroo.Charts.lib.module.js';
 
 const columns = {
   f: 'x',
@@ -104,6 +104,36 @@ test('a drawing narrower or wider than its box is centered', () => {
   assert.deepEqual(fit({ left: 10, top: 5, width: 320, height: 320 }, 640, 320), { scale: 0.5, left: 10, top: 85 });
 });
 
+const near = (one, other) => one.forEach((value, i) => assert.ok(Math.abs(value - other[i]) < 1e-9, `${one} / ${other}`));
+
+test('a zoom keeps what is under the pointer, and a move what is under the finger', () => {
+  near(grip([0, 1, 0.01], 2, 0.5), [0.25, 0.75, 0.01]);
+  near(grip([0, 1, 0.01], 4, 0), [0, 0.25, 0.01]);
+  near(grip([0.2, 0.4, 0.01], 1, 0.75, 0.25), [0.3, 0.5, 0.01]);
+  // Two fingers do both: what was at a quarter is now in the middle, twice as large.
+  near(grip([0.2, 0.6, 0.01], 2, 0.25, 0.5), [0.2, 0.4, 0.01]);
+});
+
+test('a window stays on its axis, and no smaller than the chart can show', () => {
+  near(grip([0.7, 0.9, 0.1], 1, 1, 0), [0.8, 1, 0.1]);
+  assert.deepEqual(grip([0.5, 0.6, 0.1], 8, 0.5), [0.5, 0.6, 0.1]);
+  assert.deepEqual(grip([0.4, 0.6, 0.1], 1e-9, 0.5), [0, 1, 0.1]);
+});
+
+test('the preview puts the drawing where .NET will', () => {
+  const [scale, move] = shift([0, 1], [0.25, 0.75], 100, 300);
+  assert.equal(scale, 2);
+  // A quarter of the axis was at 150, and is the left side of the next drawing.
+  assert.equal(scale * 150 + move, 100);
+  assert.equal(scale * 250 + move, 300);
+  assert.deepEqual(shift([0.2, 0.4], [0.2, 0.4], 100, 300), [1, 0]);
+});
+
+test('a selection with the keyboard goes around every value of its groups', () => {
+  assert.deepEqual(around(columns.g), [89, 19, 201, 81]);
+  assert.deepEqual(around([columns.g[1]]), [199, 49, 201, 51]);
+});
+
 test('both Blazor startup hooks share one set of plot event registrations', async () => {
   const { afterStarted, afterWebStarted } = await import('../../src/Klyroo.Charts/wwwroot/Klyroo.Charts.lib.module.js');
   const handlers = new Map();
@@ -117,4 +147,10 @@ test('both Blazor startup hooks share one set of plot event registrations', asyn
   assert.deepEqual(handlers.get('klypick').createEventArgs({ detail: { row: 3, series: 2 } }), { row: 3, series: 2 });
   assert.equal(handlers.get('klyresize').browserEventName, 'kly-resize');
   assert.deepEqual(handlers.get('klyresize').createEventArgs({ detail: { width: 720 } }), { width: 720 });
+  const view = { left: 0.2, right: 0.6, top: null, bottom: null, request: 4, done: true };
+  assert.equal(handlers.get('klyview').browserEventName, 'kly-view');
+  assert.deepEqual(handlers.get('klyview').createEventArgs({ detail: view }), view);
+  const brush = { x1: 1, y1: 2, x2: 3, y2: 4, clear: false, request: 5 };
+  assert.equal(handlers.get('klybrush').browserEventName, 'kly-brush');
+  assert.deepEqual(handlers.get('klybrush').createEventArgs({ detail: brush }), brush);
 });

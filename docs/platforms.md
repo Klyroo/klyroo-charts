@@ -16,10 +16,12 @@
 | Layout for the width of the container | no: drawn at `Width`, and shrinks in a narrower place | yes |
 | Hide a series from the legend | no: the legend is plain text | yes |
 | `OnSelect` | no | yes |
+| Zoom, move and select by the reader | no | yes |
+| `Viewport` and `Brush` set by the app | yes | yes |
 
 The browser part is one module, `Klyroo.Charts.lib.module.js`, which Blazor loads by itself. It uses no `eval`, and the component writes no `style` attribute in its markup, so a strict Content-Security-Policy does not stop the drawing. The tooltip is placed from script, which such a policy allows.
 
-With Interactive Server, a chart sends a message when its width changes and when the reader picks a value. Moving the pointer sends nothing.
+With Interactive Server, a chart sends a message when its width changes, when the reader picks a value and while they zoom, one message at a time. Moving the pointer sends nothing.
 
 ## .NET MAUI
 

@@ -9,6 +9,8 @@
     the arrow keys are a custom element (wwwroot/Klyroo.Charts.lib.module.js) that reads the places and texts of data-plot.
 *@
 <kly-plot class="@_slots["root"]" data-plot="@_payload" data-responsive="@(Responsive ? "" : null)" data-selectable="@(Selectable ? "" : null)" data-animate="@(Animate ? _scene.Focus == ChartFocus.Nearest ? "grow" : "wipe" : null)"
+          data-zoom="@(Zooms ? PlotPayload.Axes(_scene.Zoomable) : null)" data-brush="@(Brushes ? PlotPayload.Axes(_scene.Brushable) : null)" data-zoomed="@(Zooms && _scene.Viewport is not null ? "" : null)" data-touch="@(NeedsTouch ? "none" : null)"
+          @onklyview="ViewHandler" @onklyview:stopPropagation="Interactive" @onklybrush="BrushHandler" @onklybrush:stopPropagation="Interactive"
           @onklypick="PickHandler" @onklypick:stopPropagation="true"
           @onklyresize="ResizeHandler" @onklyresize:stopPropagation="true" @attributes="AdditionalAttributes">
     <div class="@_slots["plot"]" data-slot="plot" role="@(Explorable ? "group" : null)" tabindex="@(Explorable ? 0 : null)"
@@ -19,7 +21,7 @@
             @if (Explorable)
             {
                 @* The custom element fills it: the line and the markers of the group in focus. *@
-                <g data-slot="focus" data-crosshair="@_slots["crosshair"]" data-halo="@_slots["halo"]" data-marker="@_slots["marker"]"></g>
+                <g data-slot="focus" data-crosshair="@_slots["crosshair"]" data-halo="@_slots["halo"]" data-marker="@_slots["marker"]" data-selection="@(Brushes ? _slots["selection"] : null)"></g>
             }
         </svg>
         @if (_scene.IsEmpty && _hidden.Count == 0)
@@ -39,6 +41,10 @@
         {
             <div class="@_slots["tooltip"]" data-slot="tooltip" data-state="closed" aria-hidden="true" dir="auto"></div>
             <div role="status" class="@_slots["status"]" data-slot="status"></div>
+            @if (Zooms || Brushes)
+            {
+                <div role="status" class="@_slots["status"]" data-slot="view">@_said</div>
+            }
             @* What the custom element copies to make a tooltip, so that its classes come from the theme. *@
             <div hidden data-slot="tip">
                 <p class="@_slots["tooltipTitle"]"></p>
@@ -50,9 +56,27 @@
             </div>
         }
     </div>
+    @if (HasControls)
+    {
+        <div class="@_slots["controls"]" data-slot="controls" dir="ltr">
+            @if (_scene.Zoomable.HasFlag(ChartAxes.X))
+            {
+                @Control("i-lucide-arrow-left", _words.MoveLeft, _scene.WindowX is { From: > 0 }, () => _scene.Pan(-0.5))
+                @Control("i-lucide-arrow-right", _words.MoveRight, _scene.WindowX is { To: < 1 }, () => _scene.Pan(0.5))
+            }
+            @if (_scene.Zoomable.HasFlag(ChartAxes.Y))
+            {
+                @Control("i-lucide-arrow-up", _words.MoveUp, _scene.WindowY is { From: > 0 }, () => _scene.Pan(0, -0.5))
+                @Control("i-lucide-arrow-down", _words.MoveDown, _scene.WindowY is { To: < 1 }, () => _scene.Pan(0, 0.5))
+            }
+            @Control("i-lucide-minus", _words.ZoomOut, _scene.Viewport is not null, () => _scene.Zoom(1 / Step))
+            @Control("i-lucide-plus", _words.ZoomIn, _scene.CanZoomIn, () => _scene.Zoom(Step))
+            @Control("i-lucide-rotate-ccw", _words.ResetZoom, _scene.Viewport is not null, () => _scene.Zoom(1e-9))
+        </div>
+    }
     @if (Explorable)
     {
-        <span id="@(_id + "-hint")" hidden>@Messages.ChartHint@PanelHint@(Selectable ? " " + Messages.ChartHintSelect : "")</span>
+        <span id="@(_id + "-hint")" hidden>@Messages.ChartHint@PanelHint@(Zooms ? " " + _words.ZoomHint : "")@(Brushes ? " " + _words.BrushHint : "")@(Selectable ? " " + Messages.ChartHintSelect : "")</span>
     }
     @if (Description is { } description)
     {
@@ -110,24 +134,36 @@
 </kly-plot>
 
 @code {
-    private static readonly Dictionary<KlyChartTable, Dictionary<string, string?>> Selections = new()
+    private static readonly Dictionary<(KlyChartTable, bool), Dictionary<string, string?>> Selections = new()
     {
-        [KlyChartTable.Hidden] = new() { ["table"] = "hidden" },
-        [KlyChartTable.Visible] = new() { ["table"] = "visible" },
-        [KlyChartTable.Toggle] = new() { ["table"] = "toggle" },
+        [(KlyChartTable.Hidden, false)] = new() { ["table"] = "hidden" },
+        [(KlyChartTable.Visible, false)] = new() { ["table"] = "visible" },
+        [(KlyChartTable.Toggle, false)] = new() { ["table"] = "toggle" },
+        [(KlyChartTable.Hidden, true)] = new() { ["table"] = "hidden", ["gestures"] = "on" },
+        [(KlyChartTable.Visible, true)] = new() { ["table"] = "visible", ["gestures"] = "on" },
+        [(KlyChartTable.Toggle, true)] = new() { ["table"] = "toggle", ["gestures"] = "on" },
     };
 
     // What the browser can ask for: narrower has no room for labels, and wider than any screen is not a chart.
     private const int MinWidth = 160, MaxWidth = 8192;
 
+    // How much larger a button makes the drawing: with less, a chart of two categories would stay as it is.
+    private const double Step = 1.5;
+
     private readonly string _id = NewId("plot");
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
     private SlotSet _slots = default!;
     private ChartScene _scene = default!;
+    private ChartTexts _words = default!;
     private string? _payload;
     private int? _measured;
-    private (ChartDefinition Definition, double Width, double Height, CultureInfo Culture, KlyMessages Messages, int Hidden, bool Patterns) _drawn;
+    private (ChartDefinition Definition, double Width, double Height, CultureInfo Culture, KlyMessages Messages, int Hidden, bool Patterns, ChartViewport? View, ChartBrush? Brush, int? Handled) _drawn;
     private int _hiddenVersion;
+    // What shows and what is selected: the reader changes them, and so does the app when it gives another value.
+    private ChartViewport? _view, _givenView;
+    private ChartBrush? _brush, _givenBrush;
+    private int _handled;
+    private string? _said;
 
     /// <summary>The chart. Keep it in a field and replace it when the data changes: the same instance is not laid out again when the page renders for another reason.</summary>
     [Parameter, EditorRequired] public ChartDefinition Definition { get; set; } = default!;
@@ -156,6 +192,27 @@
     /// </summary>
     [Parameter] public EventCallback<ChartSelection> OnSelect { get; set; }
 
+    /// <summary>
+    /// The part of the chart to show, or null for all of it. Bind it (<c>@bind-Viewport</c>) to follow what the reader does with <see cref="ChartDefinition.Zoom"/>, or set it
+    /// alone to choose where the chart opens.
+    /// </summary>
+    [Parameter] public ChartViewport? Viewport { get; set; }
+
+    /// <summary>Raised when the reader zooms, moves or resets the chart. During a gesture, it follows the drawing.</summary>
+    [Parameter] public EventCallback<ChartViewport?> ViewportChanged { get; set; }
+
+    /// <summary>What is selected, or null. Bind it (<c>@bind-Brush</c>) to use what the reader selects with <see cref="ChartDefinition.Brush"/>.</summary>
+    [Parameter] public ChartBrush? Brush { get; set; }
+
+    /// <summary>Raised when the reader selects a part of the chart, or clears it (null).</summary>
+    [Parameter] public EventCallback<ChartBrush?> BrushChanged { get; set; }
+
+    /// <summary>
+    /// Shows the buttons that zoom, move and reset, for a chart with <see cref="ChartDefinition.Zoom"/> (<see langword="true"/> by default). Without them, a reader who cannot
+    /// drag, pinch or type has no way to zoom: leave them out only when the page has its own.
+    /// </summary>
+    [Parameter] public bool ZoomControls { get; set; } = true;
+
     /// <summary>The accessible name of the chart, and the caption of its table. Without it, the generated description is the name.</summary>
     [Parameter] public string? AriaLabel { get; set; }
 
@@ -172,7 +229,14 @@
     [Parameter] public KlyPlotUi? Ui { get; set; }
 
     private bool Explorable => _payload is not null;
-    private string PanelHint => _scene.Panels.Count < 2 ? "" : " " + (_scene.Focus == ChartFocus.Y ? Words.PanelHintRows : Words.PanelHint);
+    private bool Interactive => (Definition.Zoom | Definition.Brush) != ChartAxes.None && RendererInfo.IsInteractive;
+    private bool Zooms => Interactive && _scene.Zoomable != ChartAxes.None;
+    private bool Brushes => Interactive && _scene.Brushable != ChartAxes.None;
+    // A finger that goes up or down scrolls the page, except where the chart has something to do with it.
+    private bool NeedsTouch => (Brushes && _scene.Brushable.HasFlag(ChartAxes.Y)) || (Zooms && _scene.Zoomable.HasFlag(ChartAxes.Y) && _scene.Viewport is not null);
+    // A page that will be interactive keeps the place of the buttons.
+    private bool HasControls => ZoomControls && _scene.Zoomable != ChartAxes.None && (RendererInfo.IsInteractive || AssignedRenderMode is not null);
+    private string PanelHint => _scene.Panels.Count < 2 ? "" : " " + (_scene.Focus == ChartFocus.Y ? _words.PanelHintRows : _words.PanelHint);
     private bool Selectable => Explorable && OnSelect.HasDelegate && RendererInfo.IsInteractive;
     private string Name => AriaLabel ?? _scene.Description;
     // The generated description is not said twice when it is already the name.
@@ -180,22 +244,28 @@
     private string? DescribedBy => string.Join(' ', new[] { Description is null ? null : _id + "-description", Explorable ? _id + "-hint" : null }.Where(i => i is not null)) is { Length: > 0 } ids ? ids : null;
 
     private EventCallback<KlyPickEventArgs> PickHandler => Selectable ? EventCallback.Factory.Create<KlyPickEventArgs>(this, OnPick) : default;
+    private EventCallback<KlyViewEventArgs> ViewHandler => Zooms ? EventCallback.Factory.Create<KlyViewEventArgs>(this, OnView) : default;
+    private EventCallback<KlyBrushEventArgs> BrushHandler => Brushes ? EventCallback.Factory.Create<KlyBrushEventArgs>(this, OnBrush) : default;
     private EventCallback<KlyResizeEventArgs> ResizeHandler => Responsive ? EventCallback.Factory.Create<KlyResizeEventArgs>(this, OnResize) : default;
 
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
         if (Definition is null) throw new InvalidOperationException($"{nameof(KlyPlot)} needs a {nameof(Definition)}.");
-        _slots = ResolveSlots(Options.Extension<KlyrooChartsOptions>().Plot, Selections[Table], Ui, "root");
+        // The same value again is a parent that renders for another reason: the reader keeps what they have.
+        if (Viewport != _givenView) _view = _givenView = Viewport;
+        if (Brush != _givenBrush) _brush = _givenBrush = Brush;
+        _slots = ResolveSlots(Options.Extension<KlyrooChartsOptions>().Plot, Selections[(Table, Interactive)], Ui, "root");
         Draw();
     }
 
     private void Draw()
     {
-        var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion, Options.Extension<KlyrooChartsOptions>().Patterns);
+        var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion, Options.Extension<KlyrooChartsOptions>().Patterns, _view, _brush, Interactive ? _handled : (int?)null);
         if (_scene is not null && ReferenceEquals(wanted.Definition, _drawn.Definition) && wanted.Equals(_drawn)) return;
-        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = Words, Patterns = wanted.Patterns });
-        _payload = PlotPayload.Write(_scene);
+        _words = Words;
+        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = _words, Patterns = wanted.Patterns, Viewport = _view, Brush = _brush });
+        _payload = PlotPayload.Write(_scene, wanted.Item10);
         _drawn = wanted;
     }
 
@@ -241,6 +311,38 @@
         Draw();
     }
 
+    private Task OnView(KlyViewEventArgs args)
+    {
+        _handled = args.Request;
+        // The shares come from the browser: the scale fits them to what it can show.
+        static ChartWindow? Window(double? from, double? to) => from is { } a && to is { } b && double.IsFinite(a) && double.IsFinite(b) && b > a ? new(a, b, 0) : null;
+        return Show(_scene.Show(Window(args.Left, args.Right) ?? _scene.WindowX, Window(args.Top, args.Bottom) ?? _scene.WindowY), args.Done);
+    }
+
+    private Task Show(ChartViewport? view, bool done)
+    {
+        var changed = view != _view;
+        _view = view;
+        Draw();
+        if (done) _said = _scene.ViewText;
+        return changed ? ViewportChanged.InvokeAsync(view) : Task.CompletedTask;
+    }
+
+    private Task OnBrush(KlyBrushEventArgs args)
+    {
+        _handled = args.Request;
+        var brush = args.Clear || !double.IsFinite(args.X1 + args.Y1 + args.X2 + args.Y2) ? null : _scene.Select(args.X1, args.Y1, args.X2, args.Y2);
+        var changed = brush != _brush;
+        _brush = brush;
+        Draw();
+        _said = _scene.BrushText;
+        return changed ? BrushChanged.InvokeAsync(brush) : Task.CompletedTask;
+    }
+
+    // aria-disabled and not disabled: a button that stops working under the finger keeps the focus.
+    private RenderFragment Control(string icon, string name, bool enabled, Func<ChartViewport?> next) =>
+        @<button type="button" class="@_slots["control"]" aria-label="@name" title="@name" aria-disabled="@(enabled && RendererInfo.IsInteractive ? null : "true")" @onclick="() => enabled ? Show(next(), true) : Task.CompletedTask"><KlyIcon Name="@icon" Class="@_slots["controlIcon"]" /></button>;
+
     private Task OnPick(KlyPickEventArgs args)
     {
         // The numbers come from the browser, and the chart may have changed since it sent them.
@@ -258,6 +360,7 @@
         builder.OpenComponent<PlotDrawing>(0);
         builder.AddComponentParameter(1, "Scene", _scene);
         builder.AddComponentParameter(2, "Id", _id);
+        builder.AddComponentParameter(3, "Moves", Zooms);
         builder.CloseComponent();
     };
 

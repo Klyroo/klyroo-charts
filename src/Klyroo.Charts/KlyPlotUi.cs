@@ -17,6 +17,8 @@ public sealed record KlyPlotUi : IKlySlotOverrides
     public string? Halo { get; init; }
     /// <summary>Classes merged into the <c>marker</c> slot.</summary>
     public string? Marker { get; init; }
+    /// <summary>Classes merged into the <c>selection</c> slot.</summary>
+    public string? Selection { get; init; }
     /// <summary>Classes merged into the <c>empty</c> slot.</summary>
     public string? Empty { get; init; }
     /// <summary>Classes merged into the <c>tooltip</c> slot.</summary>
@@ -31,6 +33,12 @@ public sealed record KlyPlotUi : IKlySlotOverrides
     public string? TooltipLabel { get; init; }
     /// <summary>Classes merged into the <c>tooltipValue</c> slot.</summary>
     public string? TooltipValue { get; init; }
+    /// <summary>Classes merged into the <c>controls</c> slot.</summary>
+    public string? Controls { get; init; }
+    /// <summary>Classes merged into the <c>control</c> slot.</summary>
+    public string? Control { get; init; }
+    /// <summary>Classes merged into the <c>controlIcon</c> slot.</summary>
+    public string? ControlIcon { get; init; }
     /// <summary>Classes merged into the <c>legend</c> slot.</summary>
     public string? Legend { get; init; }
     /// <summary>Classes merged into the <c>legendItem</c> slot.</summary>
@@ -72,6 +80,7 @@ public sealed record KlyPlotUi : IKlySlotOverrides
         "crosshair" => Crosshair,
         "halo" => Halo,
         "marker" => Marker,
+        "selection" => Selection,
         "empty" => Empty,
         "tooltip" => Tooltip,
         "tooltipTitle" => TooltipTitle,
@@ -79,6 +88,9 @@ public sealed record KlyPlotUi : IKlySlotOverrides
         "tooltipIndicator" => TooltipIndicator,
         "tooltipLabel" => TooltipLabel,
         "tooltipValue" => TooltipValue,
+        "controls" => Controls,
+        "control" => Control,
+        "controlIcon" => ControlIcon,
         "legend" => Legend,
         "legendItem" => LegendItem,
         "legendButton" => LegendButton,
