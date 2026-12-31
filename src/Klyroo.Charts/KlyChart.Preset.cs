@@ -16,8 +16,14 @@ public partial class KlyChart<TItem, TIndex>
         ? Convert.ToString(index, Culture) : index switch
         {
             null => default,
-            DateTime d => d, DateOnly d => d, DateTimeOffset d => d,
-            double d => d, float f => f, decimal m => m, int i => i, long l => l,
+            DateTime d => d,
+            DateOnly d => d,
+            DateTimeOffset d => d,
+            double d => d,
+            float f => f,
+            decimal m => m,
+            int i => i,
+            long l => l,
             _ => Convert.ToString(index, Culture),
         };
 
@@ -74,7 +80,13 @@ public partial class KlyChart<TItem, TIndex>
         var palette = Colors?.Select(c => new ChartColor(c.Value)).ToArray();
         if (palette is null && Categories.Any(c => c.Color.HasValue))
             palette = Categories.Select((c, i) => new ChartColor(c.Color?.Value ?? $"chart-{i % 6 + 1}")).ToArray();
-        _definition = new() { Marks = marks, X = across ? value : index, Y = across ? index : value,
-            Legend = Legend, Color = new() { Palette = palette } };
+        _definition = new()
+        {
+            Marks = marks,
+            X = across ? value : index,
+            Y = across ? index : value,
+            Legend = Legend,
+            Color = new() { Palette = palette }
+        };
     }
 }
