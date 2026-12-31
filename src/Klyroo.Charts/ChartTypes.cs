@@ -1,8 +1,12 @@
-using Klyroo.UI.Theming;
+
 
 using Klyroo.UI;
 
+#if KLYROO_NATIVE
+namespace Klyroo.Charts.Maui;
+#else
 namespace Klyroo.Charts;
+#endif
 
 /// <summary>The kind of chart <see cref="KlyChart{TItem, TIndex}"/> draws.</summary>
 public enum KlyChartType
@@ -177,7 +181,7 @@ public sealed record KlyChartIndexReference<TIndex>
     public KlyColor? Color { get; init; }
 }
 
-/// <summary>What <see cref="KlyChart{TItem, TIndex}.OnSelect"/> reports: the row of the bar, point or slice that was clicked or chosen with Enter or Space.</summary>
+/// <summary>What <see cref="KlyChart{TItem, TIndex}"/> reports: the row of the bar, point or slice that was clicked or chosen with Enter or Space.</summary>
 /// <typeparam name="TItem">The row type of the chart.</typeparam>
 /// <typeparam name="TIndex">The type of the x value of a row (<see cref="KlyChart{TItem, TIndex}.Index"/>).</typeparam>
 /// <param name="Row">The position of the row in <see cref="KlyChart{TItem, TIndex}.Data"/>.</param>

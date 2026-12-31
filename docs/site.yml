@@ -25,6 +25,8 @@ demo:
   board: charts
 
 nav:
+# BEGIN generated components navigation
+# END generated components navigation
   - page: examples
     navTitle: Chart examples
   - page: mark-options

@@ -394,3 +394,7 @@ export function afterStarted(blazor) {
   });
 }
 export const afterWebStarted = afterStarted;
+
+export function beforeStart() {
+  if (typeof globalThis.Blazor?.registerCustomEventType === 'function') afterStarted(globalThis.Blazor);
+}

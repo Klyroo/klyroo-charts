@@ -38,7 +38,7 @@ public class KlyPlot : VerticalStackLayout
     /// <summary>Creates an empty chart: set <see cref="Definition"/>.</summary>
     public KlyPlot()
     {
-        Paint(_empty, KlyTheme.TextMuted);
+        Paint(_empty, KlyMauiTheme.TextMuted);
         _canvas.Picked += selection => Selected?.Invoke(this, new(selection));
         Children.Add(new MauiGrid { Children = { _canvas, _empty } });
         Children.Add(_legend);
@@ -106,7 +106,7 @@ public class KlyPlot : VerticalStackLayout
         foreach (var item in scene.Legend)
         {
             // Hidden: a line through the name as well as the lighter color.
-            var name = Text(item.Name, KlyTheme.Text);
+            var name = Text(item.Name, KlyMauiTheme.Text);
             name.TextDecorations = item.Hidden ? TextDecorations.Strikethrough : TextDecorations.None;
             var entry = new HorizontalStackLayout { Spacing = 6, Padding = new Thickness(8, 0), MinimumHeightRequest = LegendToggle ? 40 : 24, Opacity = item.Hidden ? 0.6 : 1, Children = { new PlotSwatch(item), name } };
             if (LegendToggle)
@@ -120,8 +120,8 @@ public class KlyPlot : VerticalStackLayout
             _legend.Children.Add(entry);
         }
         if (scene.ColorLegend is not { } scale) return;
-        var bar = new HorizontalStackLayout { Spacing = 8, Children = { Text(scale.Min, KlyTheme.TextMuted), new PlotScaleBar(scale.Steps), Text(scale.Max, KlyTheme.TextMuted) } };
-        if (scale.Label is not null) bar.Children.Insert(0, Text(scale.Label, KlyTheme.Text));
+        var bar = new HorizontalStackLayout { Spacing = 8, Children = { Text(scale.Min, KlyMauiTheme.TextMuted), new PlotScaleBar(scale.Steps), Text(scale.Max, KlyMauiTheme.TextMuted) } };
+        if (scale.Label is not null) bar.Children.Insert(0, Text(scale.Label, KlyMauiTheme.Text));
         _legend.Children.Add(bar);
     }
 
@@ -155,8 +155,8 @@ public class KlyPlot : VerticalStackLayout
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             for (var c = 0; c < scene.Table.Rows[r].Count; c++) Cell(grid, r + 1, c, scene.Table.Rows[r][c], c == 0);
         }
-        var border = new Border { StrokeThickness = 1, Margin = new Thickness(0, 8, 0, 0), StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(KlyTheme.Radius) }, Content = new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = grid } };
-        border.SetAppTheme<Brush>(Border.StrokeProperty, new SolidColorBrush(KlyTheme.Border.Light), new SolidColorBrush(KlyTheme.Border.Dark));
+        var border = new Border { StrokeThickness = 1, Margin = new Thickness(0, 8, 0, 0), StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(KlyMauiTheme.Radius) }, Content = new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = grid } };
+        border.SetAppTheme<Brush>(Border.StrokeProperty, new SolidColorBrush(KlyMauiTheme.Border.Light), new SolidColorBrush(KlyMauiTheme.Border.Dark));
         _table.Children.Add(border);
     }
 
@@ -172,7 +172,7 @@ public class KlyPlot : VerticalStackLayout
     private static void Cell(MauiGrid grid, int row, int column, string text, bool header)
     {
         var label = new MauiLabel { Text = text, FontSize = 14, FontAttributes = header ? FontAttributes.Bold : FontAttributes.None, Padding = new Thickness(12, 8), HorizontalTextAlignment = column == 0 ? TextAlignment.Start : TextAlignment.End };
-        Paint(label, header ? KlyTheme.TextHighlighted : KlyTheme.Text);
+        Paint(label, header ? KlyMauiTheme.TextHighlighted : KlyMauiTheme.Text);
         grid.Add(label, column, row);
     }
 }

@@ -6,7 +6,7 @@ namespace Klyroo.Charts.Maui;
 internal static class PlotColors
 {
     /// <summary>The color of a shape in both themes: the color of the token in the tone of a chart, as in Blazor.</summary>
-    /// <exception cref="InvalidOperationException">The token is not a color of the theme and was not registered with <see cref="KlyTheme.Register"/>.</exception>
+    /// <exception cref="InvalidOperationException">The token is not a color of the theme and was not registered with <see cref="KlyMauiTheme.Register(KlyColor, KlyColorSet)"/>.</exception>
     public static KlyThemeColor Resolve(ChartColor color) => Resolve(color, set => new(Vivid(set.Fill.Light, color.Value, false), Vivid(set.Fill.Dark, color.Value, true)));
 
     /// <summary>The color of a text in both themes: the text variant of the token.</summary>
@@ -21,27 +21,27 @@ internal static class PlotColors
     {
         var own = color.IsHexValue ? new KlyThemeColor(Color.FromArgb(color.Value), Color.FromArgb(color.Value)) : color.Value switch
         {
-            "text" => KlyTheme.Text,
-            "muted" => KlyTheme.TextMuted,
-            "highlighted" => KlyTheme.TextHighlighted,
-            "background" => KlyTheme.Background,
-            "border" => KlyTheme.Border,
-            "border-accented" => KlyTheme.BorderAccented,
+            "text" => KlyMauiTheme.Text,
+            "muted" => KlyMauiTheme.TextMuted,
+            "highlighted" => KlyMauiTheme.TextHighlighted,
+            "background" => KlyMauiTheme.Background,
+            "border" => KlyMauiTheme.Border,
+            "border-accented" => KlyMauiTheme.BorderAccented,
             "neutral" => Token(color.Value).Text,
             _ => pick(Token(color.Value)),
         };
-        return color.Strength >= 1 ? own : new(Mix(own.Light, KlyTheme.Background.Light, color.Strength), Mix(own.Dark, KlyTheme.Background.Dark, color.Strength));
+        return color.Strength >= 1 ? own : new(Mix(own.Light, KlyMauiTheme.Background.Light, color.Strength), Mix(own.Dark, KlyMauiTheme.Background.Dark, color.Strength));
     }
 
     private static KlyColorSet Token(string name)
     {
         try
         {
-            return KlyTheme.Resolve(new KlyColor(name));
+            return KlyMauiTheme.Resolve(new KlyColor(name));
         }
         catch (InvalidOperationException) when (Alias(name) is not null)
         {
-            return KlyTheme.Resolve(Alias(name)!.Value);
+            return KlyMauiTheme.Resolve(Alias(name)!.Value);
         }
     }
 

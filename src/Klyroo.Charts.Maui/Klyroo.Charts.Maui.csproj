@@ -8,6 +8,7 @@
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);$(KlyrooMauiTfm)-windows10.0.19041.0</TargetFrameworks>
 
     <UseMaui>true</UseMaui>
+    <DefineConstants>$(DefineConstants);KLYROO_NATIVE</DefineConstants>
     <SingleProject>false</SingleProject>
     <RootNamespace>Klyroo.Charts.Maui</RootNamespace>
     <PackageId>Klyroo.Charts.Maui</PackageId>
@@ -32,7 +33,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Klyroo.UI" />
     <Using Include="Klyroo.UI.Maui" />
+    <Compile Include="../Klyroo.Charts/ChartTypes.cs" Link="ChartTypes.cs" />
+    <Compile Include="../Klyroo.Charts/KlyChart.Preset.cs" Link="KlyChart.Preset.cs" />
   </ItemGroup>
 
   <ItemGroup>

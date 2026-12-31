@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Breaking
+
+- Chart presets and `KlyChartTable` move from UI to Charts. Presets compile to plot marks and use the same keyboard handling and data table as `KlyPlot`. A funnel uses horizontal bars. Use `TimeGap` on line and area marks to break a series across missing intervals.
+
 ### Added
 
 - [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.

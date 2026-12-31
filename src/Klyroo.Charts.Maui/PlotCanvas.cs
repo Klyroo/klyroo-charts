@@ -112,10 +112,10 @@ internal sealed class PlotCanvas : ThemedGraphicsView
         const float radius = 8;
         canvas.SaveState();
         canvas.SetShadow(new SizeF(0, 4), 12, Colors.Black.WithAlpha(0.18f));
-        canvas.FillColor = KlyTheme.BackgroundElevated.Resolve();
+        canvas.FillColor = KlyMauiTheme.BackgroundElevated.Resolve();
         canvas.FillRoundedRectangle((float)x, (float)y, (float)width, (float)height, radius);
         canvas.RestoreState();
-        canvas.StrokeColor = KlyTheme.Border.Resolve();
+        canvas.StrokeColor = KlyMauiTheme.Border.Resolve();
         canvas.StrokeSize = 1;
         canvas.StrokeDashPattern = null;
         canvas.DrawRoundedRectangle((float)x, (float)y, (float)width, (float)height, radius);

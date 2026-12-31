@@ -151,7 +151,7 @@ internal static class PlotPainter
         if (text.Over is not null && !inked)
         {
             // An edge in the color of the page keeps a text readable over lines and textures.
-            canvas.FontColor = KlyTheme.Background.Resolve();
+            canvas.FontColor = KlyMauiTheme.Background.Resolve();
             foreach (var (dx, dy) in (ReadOnlySpan<(float, float)>)[(-1, -1), (1, -1), (-1, 1), (1, 1), (0, -1.4f), (0, 1.4f), (-1.4f, 0), (1.4f, 0)]) Write(dx, dy);
         }
         canvas.FontColor = inked ? PlotColors.Ink(PlotColors.Resolve(text.Over!.Value).Resolve()) : PlotColors.ResolveText(text.Color).Resolve();

@@ -22,6 +22,25 @@ public class KlyPlotTests
     };
 
     [Fact]
+    public void Mixed_preset_compiles_bars_lines_and_labels_into_one_native_plot()
+    {
+        var preset = new KlyChart<int, string>
+        {
+            Data = [1, 2],
+            Index = i => $"Day {i}",
+            Categories = [new("sales", i => i), new("target", i => i + 1) { OverlayLine = true }],
+            Type = KlyChartType.Bar,
+            ShowLabels = true,
+        };
+        var host = new VerticalStackLayout { Children = { preset } };
+        var plot = Assert.IsType<KlyPlot>(preset.Content);
+        Assert.Equal(3, plot.Definition!.Marks.Count);
+        host.Remove(preset);
+        host.Add(preset);
+        Assert.Same(plot, preset.Content);
+    }
+
+    [Fact]
     public void The_description_the_legend_and_the_table_come_from_the_scene()
     {
         var plot = new KlyPlot { Definition = Bars, AccessibleName = "Sales", Table = KlyChartTable.Visible };
@@ -82,11 +101,11 @@ public class KlyPlotTests
     [Fact]
     public void Chart_tokens_follow_the_semantic_colors_and_strength_mixes_with_the_page()
     {
-        Assert.Equal(KlyTheme.Resolve(KlyColor.Primary).Text, PlotColors.ResolveText("chart-1"));
+        Assert.Equal(KlyMauiTheme.Resolve(KlyColor.Primary).Text, PlotColors.ResolveText("chart-1"));
         // A shape is more vivid than a text of the same color.
-        Assert.NotEqual(KlyTheme.Resolve(KlyColor.Primary).Text, PlotColors.Resolve("chart-1"));
+        Assert.NotEqual(KlyMauiTheme.Resolve(KlyColor.Primary).Text, PlotColors.Resolve("chart-1"));
         Assert.Equal(Color.FromArgb("#2563eb"), PlotColors.Resolve("#2563eb").Dark);
-        Assert.Equal(KlyTheme.Background.Light.ToHex(), PlotColors.Resolve(new ChartColor("chart-1").WithStrength(0)).Light.ToHex());
+        Assert.Equal(KlyMauiTheme.Background.Light.ToHex(), PlotColors.Resolve(new ChartColor("chart-1").WithStrength(0)).Light.ToHex());
         Assert.Throws<InvalidOperationException>(() => PlotColors.Resolve("no-such-color"));
     }
 
