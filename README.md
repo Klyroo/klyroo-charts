@@ -27,7 +27,7 @@ var chart = new ChartDefinition
 
 ## KlyChart or KlyPlot?
 
-[Klyroo.UI](https://github.com/klyroo/klyroo-ui) already has `KlyChart`, and it stays the shortest way to one line, area, bar, donut, funnel or scatter chart over a list. Use `KlyPlot` when you need several kinds of marks in one chart, a kind `KlyChart` does not draw (heatmap, histogram, box plot, candlesticks, waterfall, radar, treemap, sankey), another scale (log, square root, symlog), colors along a range of numbers, or the chart as an SVG file. Both follow the same theme and sit side by side.
+Both components live in `Klyroo.Charts`. Use `KlyChart` to map a list of rows to a preset. It builds a `ChartDefinition` and passes it to `KlyPlot`. Use `KlyPlot` directly to combine marks, customize scales or share a definition with a native view or an SVG export.
 
 ## Features
 
@@ -53,7 +53,7 @@ For native .NET MAUI apps without a `BlazorWebView`, the repository also include
 
 - **The .NET 10 or .NET 11 SDK**, and an app that targets `net10.0` or `net11.0`.
 - **For `Klyroo.Charts`, a Blazor app with Klyroo.UI set up**: its stylesheets in `<head>` and `<KlyApp>` around the body, as described in the [Klyroo.UI installation](https://github.com/klyroo/klyroo-ui#installation).
-- **An interactive render mode** for a chart that follows the width of its container, for the legend that hides series and for `OnSelect`. Static SSR has the drawing, the tooltip, the arrow keys and the table.
+- **An interactive render mode** for a chart that follows the width of its container, for the legend that hides series, for zoom and selection and for `OnSelect`. Static SSR has the drawing, the tooltip, the arrow keys and the table.
 
 To build this repository you need the .NET 11 SDK and a clone of `klyroo-ui` in the same parent folder. See [Contributing](CONTRIBUTING.md).
 

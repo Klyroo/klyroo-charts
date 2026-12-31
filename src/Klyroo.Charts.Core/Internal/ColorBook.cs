@@ -19,7 +19,8 @@ internal sealed class ColorBook
     private readonly IReadOnlyCollection<string> _hidden;
     private readonly bool _patterns;
     private readonly Dictionary<string, int> _slots = new(StringComparer.Ordinal);
-    private readonly List<(string Name, ChartColor? Own, ChartLegendShape Shape, bool Used, IReadOnlyList<float>? Dash)> _series = [];
+    private readonly List<(string Name, ChartColor? Own, ChartLegendShape Shape, bool Used, IReadOnlyList<float>? Dash, ChartYAxis Axis)> _series = [];
+    private readonly HashSet<ChartColor>[] _axes = [[], []];
     private double _min = double.PositiveInfinity, _max = double.NegativeInfinity;
 
     public ColorBook(ChartColorScale scale, CultureInfo culture, IReadOnlyCollection<string> hidden, bool patterns)
@@ -31,6 +32,9 @@ internal sealed class ColorBook
         foreach (var value in scale.Domain ?? []) Slot(NameOf(value), null, ChartLegendShape.Fill, false);
     }
 
+    /// <summary>The vertical axis of the mark that asks for its colors.</summary>
+    public ChartYAxis Axis { get; set; }
+
     public bool Patterns => _patterns;
     public bool HasNumbers => _max >= _min;
     public string Label => _scale.Label ?? "";
@@ -38,6 +42,7 @@ internal sealed class ColorBook
     public SeriesLook Series(string name, ChartColor? own, ChartLegendShape shape)
     {
         var slot = Slot(name, own, shape, true);
+        _axes[(int)Axis].Add(ColorOf(slot));
         return new(name, ColorOf(slot), slot, _patterns);
     }
 
@@ -45,7 +50,14 @@ internal sealed class ColorBook
     public void Dash(int slot, IReadOnlyList<float> dash) => _series[slot] = _series[slot] with { Dash = _series[slot].Dash ?? dash };
 
     /// <summary>The look of a mark that names no series.</summary>
-    public SeriesLook Plain(ChartColor? own) => new(null, own ?? Palette(0), 0, _patterns);
+    public SeriesLook Plain(ChartColor? own)
+    {
+        _axes[(int)Axis].Add(own ?? Palette(0));
+        return new(null, own ?? Palette(0), 0, _patterns);
+    }
+
+    /// <summary>The color all that is read on an axis shares, for the texts of the axis; null when it has several. A hex value may be too light for a text.</summary>
+    public ChartColor? Only(ChartYAxis axis) => _axes[(int)axis] is { Count: 1 } one && !HasNumbers && one.First() is { IsHexValue: false } color ? color : (ChartColor?)null;
 
     public bool Hidden(string? name) => name is not null && _hidden.Contains(name);
 
@@ -82,8 +94,14 @@ internal sealed class ColorBook
         return new(_scale.Label, Text(min), Text(max), Enumerable.Range(0, 9).Select(i => Number(min + (max - min) * i / 8)).ToList());
     }
 
-    public List<ChartLegendItem> Legend() =>
-        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name)) { Dash = p.s.Dash, Patterns = _patterns }).ToList();
+    public List<ChartLegendItem> Legend(ChartTexts texts) =>
+        _series.Select((s, i) => (s, i)).Where(p => p.s.Used).Select(p => new ChartLegendItem(p.s.Name, ColorOf(p.i), p.i, p.s.Shape, _hidden.Contains(p.s.Name))
+        {
+            Dash = p.s.Dash,
+            Patterns = _patterns,
+            Axis = p.s.Axis,
+            Text = p.s.Axis == ChartYAxis.Secondary ? string.Format(_culture, texts.SecondarySeries, p.s.Name) : p.s.Name,
+        }).ToList();
 
     private (double Min, double Max) Bounds => (_scale.Min ?? _min, _scale.Max ?? _max);
 
@@ -92,12 +110,12 @@ internal sealed class ColorBook
         if (!_slots.TryGetValue(name, out var slot))
         {
             _slots[name] = slot = _series.Count;
-            _series.Add((name, own, shape, used, null));
+            _series.Add((name, own, shape, used, null, Axis));
         }
         else if (used)
         {
             var known = _series[slot];
-            _series[slot] = (name, known.Own ?? own, known.Used ? known.Shape : shape, true, known.Dash);
+            _series[slot] = (name, known.Own ?? own, known.Used ? known.Shape : shape, true, known.Dash, known.Used ? known.Axis : Axis);
         }
         return slot;
     }

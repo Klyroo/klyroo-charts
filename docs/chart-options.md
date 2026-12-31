@@ -38,6 +38,22 @@ These options are on the `ChartDefinition` itself.
 See these options on https://charts.klyroo.xyz/chart-options/#the-chart
 ```
 
+## Panels
+
+`Facet` takes a `ChartFacet`, for a chart whose marks have a `FacetBy`.
+
+```text charts="facet-options"
+See these options on https://charts.klyroo.xyz/chart-options/#panels
+```
+
+## Zoom and selection
+
+`Zoom` and `Brush` of the chart turn them on. The component holds the part that shows and the selection.
+
+```text charts="interaction-options"
+See these options on https://charts.klyroo.xyz/chart-options/#zoom-and-selection
+```
+
 ## The Blazor component
 
 These are parameters of `KlyPlot`.

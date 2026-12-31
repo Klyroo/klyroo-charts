@@ -6,6 +6,35 @@ internal static class Outlines
     // How far the control points of a corner are from it, as a share of its radius: a quarter of a circle.
     private const double Corner = 0.4477;
 
+    /// <summary>The box around a shape or a text. A cubic curve stays within its control points, so their box holds it.</summary>
+    public static (double Left, double Top, double Right, double Bottom) Bounds(ChartNode node)
+    {
+        switch (node)
+        {
+            case ChartLineNode l:
+                return (Math.Min(l.X1, l.X2), Math.Min(l.Y1, l.Y2), Math.Max(l.X1, l.X2), Math.Max(l.Y1, l.Y2));
+            case ChartRectNode r:
+                return (r.X, r.Y, r.X + r.Width, r.Y + r.Height);
+            case ChartTextNode t:
+                var reach = ChartText.Width(t.Text, t.Size) * 1.1;
+                return (t.X - reach, t.Y - reach, t.X + reach, t.Y + reach);
+            case ChartPathNode p:
+                double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+                void Add(double x, double y) => (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                foreach (var s in p.Path.Steps)
+                {
+                    if (s.Verb == ChartPathVerb.Close) continue;
+                    Add(s.X, s.Y);
+                    if (s.Verb != ChartPathVerb.Curve) continue;
+                    Add(s.X1, s.Y1);
+                    Add(s.X2, s.Y2);
+                }
+                return (left, top, right, bottom);
+            default:
+                return (double.MinValue, double.MinValue, double.MaxValue, double.MaxValue);
+        }
+    }
+
     /// <summary>A bar whose two corners away from its start are round.</summary>
     public static ChartPath Bar(double x, double y, double w, double h, double r, bool across, bool backwards)
     {

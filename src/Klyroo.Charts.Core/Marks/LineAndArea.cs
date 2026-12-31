@@ -19,6 +19,9 @@ public sealed record LineMark<T> : ChartMark<T>
     /// <summary>The shape of the line between two values.</summary>
     public ChartCurve Curve { get; init; }
 
+    /// <summary>Break the path when consecutive time coordinates are farther apart than this interval.</summary>
+    public TimeSpan? TimeGap { get; init; }
+
     /// <summary>Whether to draw a symbol on each value.</summary>
     public bool Points { get; init; }
 
@@ -51,7 +54,7 @@ public sealed record LineMark<T> : ChartMark<T>
             plan.Y.Add(y);
             rows.Add((x, y, look, row));
         }
-        var label = plan.Definition.Y.Label ?? "";
+        var label = plan.YAxis.Label ?? "";
         return b =>
         {
             foreach (var series in rows.GroupBy(r => r.Look))
@@ -63,8 +66,14 @@ public sealed record LineMark<T> : ChartMark<T>
                 var run = new List<(double X, double Y)>();
                 var path = new ChartPath();
                 var symbols = new List<ChartNode>();
+                DateTime? previous = null;
                 foreach (var (x, y, from) in placed)
                 {
+                    if (TimeGap is { } gap && from.X.Kind == ChartValueKind.Time)
+                    {
+                        if (previous is { } last && (from.X.Time - last).Duration() > gap) Flush();
+                        previous = from.X.Time;
+                    }
                     if (y is null)
                     {
                         Flush();
@@ -135,6 +144,9 @@ public sealed record AreaMark<T> : ChartMark<T>
     /// <summary>The shape of the edge between two values.</summary>
     public ChartCurve Curve { get; init; }
 
+    /// <summary>Break the path when consecutive time coordinates are farther apart than this interval.</summary>
+    public TimeSpan? TimeGap { get; init; }
+
     /// <summary>Whether to draw a line along the upper edge.</summary>
     public bool Line { get; init; } = true;
 
@@ -163,6 +175,9 @@ public sealed record AreaMark<T> : ChartMark<T>
         }
         // One series has nothing to stack on: its gaps stay gaps.
         var stacked = arrange != ChartArrange.Overlap && (arrange != ChartArrange.Stack || rows.Select(r => r.Look).Distinct().Count() > 1);
+        // Beside other panels, one with a single series looks as they do.
+        stacked = plan.Known as bool? ?? stacked;
+        plan.Found(stacked);
         if (stacked) rows = Stack(rows, arrange);
         if (From is null && arrange != ChartArrange.Center) plan.Y.FromZero = true;
         if (arrange == ChartArrange.Normalize) plan.Y.Format = "P0";
@@ -174,7 +189,7 @@ public sealed record AreaMark<T> : ChartMark<T>
             if (stacked || From is not null) plan.Y.Add(r.Low);
         }
 
-        var label = plan.Definition.Y.Label ?? "";
+        var label = plan.YAxis.Label ?? "";
         return b =>
         {
             foreach (var series in rows.GroupBy(r => r.Look).OrderBy(g => g.Key.Slot))
@@ -182,9 +197,15 @@ public sealed record AreaMark<T> : ChartMark<T>
                 var look = series.Key;
                 ChartPath surface = new(), edge = new();
                 List<(double X, double Y)> high = [], low = [];
+                DateTime? previous = null;
                 foreach (var r in series.Select(r => (At: b.X.At(r.X), r)).Where(r => r.At is not null).OrderBy(r => r.At))
                 {
                     var (x, row) = (r.At!.Value, r.r);
+                    if (TimeGap is { } gap && row.X.Kind == ChartValueKind.Time)
+                    {
+                        if (previous is { } last && (row.X.Time - last).Duration() > gap) Flush();
+                        previous = row.X.Time;
+                    }
                     if (row.Value is null || b.Y.At(row.High) is not { } top)
                     {
                         Flush();

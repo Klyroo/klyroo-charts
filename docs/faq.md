@@ -12,6 +12,10 @@ It needs an interactive render mode to know the width. In static SSR it is drawn
 
 The browser module did not load. Check that the page has the script of Blazor (`blazor.web.js` or its equivalent), and that nothing blocks `_content/Klyroo.Charts/Klyroo.Charts.lib.module.js`. A chart with `Focus = ChartFocus.None` has none by design.
 
+## The chart does not zoom
+
+`Zoom` and `Brush` need an interactive render mode. The wheel zooms with Ctrl, or once the chart has the focus: alone, it scrolls the page.
+
 ## The chart is laid out again on each render of the page
 
 The definition is created in the markup or in a property. Keep it in a field, and replace it when the data changes.
@@ -26,9 +30,7 @@ An axis was given a scale that cannot place its values, such as texts on `ChartS
 
 ## What is not included
 
-- Zooming, panning and brushing.
 - Drawing on a canvas or with WebGL in the browser. Reduce large data instead: see [Large data](guides.md#large-data).
-- Facets (small multiples). Loop over the groups and draw a chart for each, with the same `Min` and `Max`.
-- Animation between two states of the data (`Animate` is an entrance), a second y axis, maps and force-directed graphs.
+- Animation between two states of the data (`Animate` is an entrance), maps and force-directed graphs.
 - PNG or PDF export. `ChartSvg` writes an SVG that other tools convert.
-- A keyboard in the native package: a screen reader has the description and the table.
+- Arrow keys through the values in the native package: its legend, its zoom and its table have buttons, and a screen reader has the description and the table.

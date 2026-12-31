@@ -1,0 +1,85 @@
+@namespace Klyroo.Charts
+@using System.Globalization
+@typeparam TItem
+@typeparam TIndex
+
+<div class="@Class" style="position:relative" @attributes="AdditionalAttributes">
+    <KlyPlot Definition="_definition" Width="Width" Height="Height" Culture="Culture" Table="Table"
+             AriaLabel="@AriaLabel" OnSelect="@(OnSelect.HasDelegate ? EventCallback.Factory.Create<ChartSelection>(this, Pick) : default)" />
+    @if (Type == KlyChartType.Donut && Center is not null)
+    {
+        <div style="position:absolute;inset:0 0 auto;height:@(Height)px;display:grid;place-items:center;pointer-events:none">@Center</div>
+    }
+</div>
+
+@code {
+    /// <summary>Input rows in display order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Data { get; set; } = [];
+    /// <summary>Reads the index of a row.</summary>
+    [Parameter, EditorRequired] public Func<TItem, TIndex> Index { get; set; } = default!;
+    /// <summary>Series to draw.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<KlyChartCategory<TItem>> Categories { get; set; } = [];
+    /// <summary>Chart preset.</summary>
+    [Parameter] public KlyChartType Type { get; set; }
+    /// <summary>Interpolation for lines and areas.</summary>
+    [Parameter] public KlyChartCurve Curve { get; set; }
+    /// <summary>How to interpret row indices.</summary>
+    [Parameter] public KlyChartIndexScale? IndexScale { get; set; }
+    /// <summary>Break a time series across longer intervals.</summary>
+    [Parameter] public TimeSpan? TimeGap { get; set; }
+    /// <summary>Label each value in the plot.</summary>
+    [Parameter] public bool ShowLabels { get; set; }
+    /// <summary>Show markers on lines.</summary>
+    [Parameter] public bool Points { get; set; }
+    /// <summary>Draw bars horizontally.</summary>
+    [Parameter] public bool Horizontal { get; set; }
+    /// <summary>Stack bars or areas.</summary>
+    [Parameter] public bool Stacked { get; set; }
+    /// <summary>Show a legend.</summary>
+    [Parameter] public bool? Legend { get; set; }
+    /// <summary>Plot height in pixels.</summary>
+    [Parameter] public int Height { get; set; } = 320;
+    /// <summary>Plot width in pixels.</summary>
+    [Parameter] public int Width { get; set; } = 640;
+    /// <summary>Donut ring thickness in pixels.</summary>
+    [Parameter] public int Thickness { get; set; } = 36;
+    /// <summary>Accessible name.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+    /// <summary>Index axis title.</summary>
+    [Parameter] public string? XLabel { get; set; }
+    /// <summary>Value axis title.</summary>
+    [Parameter] public string? YLabel { get; set; }
+    /// <summary>Wrapper classes.</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Formatting culture.</summary>
+    [Parameter] public CultureInfo? Culture { get; set; }
+    /// <summary>Formats axis values.</summary>
+    [Parameter] public Func<double, string>? Format { get; set; }
+    /// <summary>Data table visibility.</summary>
+    [Parameter] public KlyChartTable Table { get; set; }
+    /// <summary>Content inside the donut.</summary>
+    [Parameter] public RenderFragment? Center { get; set; }
+    /// <summary>Series palette.</summary>
+    [Parameter] public IReadOnlyList<KlyColor>? Colors { get; set; }
+    /// <summary>Value guides.</summary>
+    [Parameter] public IReadOnlyList<KlyChartReference>? References { get; set; }
+    /// <summary>Index guides.</summary>
+    [Parameter] public IReadOnlyList<KlyChartIndexReference<TIndex>>? IndexReferences { get; set; }
+    /// <summary>Raised when a row is picked.</summary>
+    [Parameter] public EventCallback<KlyChartSelectEventArgs<TItem, TIndex>> OnSelect { get; set; }
+    /// <summary>Extra wrapper attributes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private int PlotHeight => Height;
+    protected override void OnParametersSet() => CompilePreset();
+
+    private Task Pick(ChartSelection selection)
+    {
+        if (selection.Row<Point>() is not { } point) return Task.CompletedTask;
+        var item = Data[point.Row];
+        var named = selection.Point is not null || selection.Group.Points.Count == 1;
+        return OnSelect.InvokeAsync(new(point.Row, Index(item), named ? Categories[point.Series].Key : null,
+            named ? point.Series : -1, named ? point.Y : null, item));
+    }
+
+}

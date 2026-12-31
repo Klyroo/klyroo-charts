@@ -6,14 +6,19 @@ namespace Klyroo.Charts.Maui;
 internal static class PlotPainter
 {
     /// <summary>Draws a scene. With a group in focus, the shapes of the other values fade.</summary>
-    public static void Draw(ICanvas canvas, ChartScene scene, ChartFocusGroup? focus = null)
+    public static void Draw(ICanvas canvas, ChartScene scene, ChartFocusGroup? focus = null, bool selection = true)
     {
         // The values of a line or a surface have markers instead.
         var bright = focus is null || (scene.Focus is ChartFocus.X or ChartFocus.Y && focus.Points.Any(p => p.Marker)) ? null : focus.Points.Select(p => p.Index).ToHashSet();
         foreach (var layer in scene.Layers)
         {
+            if (layer.Kind == ChartLayerKind.Brush && !selection) continue;
             canvas.SaveState();
-            if (layer.Clip) canvas.ClipRectangle((float)scene.PlotLeft, (float)scene.PlotTop, (float)Math.Max(0, scene.PlotRight - scene.PlotLeft), (float)Math.Max(0, scene.PlotBottom - scene.PlotTop));
+            if (layer.Clip)
+            {
+                var (x, y, width, height) = ChartSvg.Cut(scene.Panels[layer.Panel]);
+                canvas.ClipRectangle((float)x, (float)y, (float)width, (float)height);
+            }
             foreach (var node in layer.Nodes)
             {
                 if (bright is not null) canvas.Alpha = node.Point < 0 || bright.Contains(node.Point) ? 1 : 0.5f;
@@ -151,7 +156,7 @@ internal static class PlotPainter
         if (text.Over is not null && !inked)
         {
             // An edge in the color of the page keeps a text readable over lines and textures.
-            canvas.FontColor = KlyTheme.Background.Resolve();
+            canvas.FontColor = KlyMauiTheme.Background.Resolve();
             foreach (var (dx, dy) in (ReadOnlySpan<(float, float)>)[(-1, -1), (1, -1), (-1, 1), (1, 1), (0, -1.4f), (0, 1.4f), (-1.4f, 0), (1.4f, 0)]) Write(dx, dy);
         }
         canvas.FontColor = inked ? PlotColors.Ink(PlotColors.Resolve(text.Over!.Value).Resolve()) : PlotColors.ResolveText(text.Color).Resolve();

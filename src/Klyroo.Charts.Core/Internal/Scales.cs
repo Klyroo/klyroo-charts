@@ -13,6 +13,12 @@ internal sealed class Domain(ChartAxis axis, string name)
 
     public bool Any => _values.Count > 0;
 
+    /// <summary>The categories in the order of the whole data, when the values come panel by panel.</summary>
+    public Domain? Order { get; init; }
+
+    /// <summary>Where a value comes among those of the axis.</summary>
+    public double Rank(ChartValue value) => value.Kind == ChartValueKind.Category ? _values.IndexOf(value) : value.Number;
+
     /// <summary>A mark needs a width per value: bars, boxes and cells.</summary>
     public bool Bands { get; set; }
     /// <summary>A mark is read from zero.</summary>
@@ -49,7 +55,7 @@ internal sealed class Domain(ChartAxis axis, string name)
         if (kind is ChartScale.Band or ChartScale.Point)
         {
             var categories = axis.Domain is { } fixedOrder ? fixedOrder.Where(v => !v.IsNone).Distinct().ToList()
-                : texts ? _values
+                : texts ? Order is { } order ? _values.OrderBy(order._values.IndexOf).ToList() : _values
                 : _values.Order().ToList();
             return new DiscreteScale(axis, culture, categories, kind == ChartScale.Point, axis.Padding ?? Padding);
         }
@@ -71,6 +77,51 @@ internal abstract class PlacedScale(ChartAxis axis, CultureInfo culture)
     public double Length => Math.Abs(End - Start);
     public abstract bool Discrete { get; }
 
+    /// <summary>The part of the scale between its two ends of pixels, from 0 to 1: a zoom keeps the scale and changes what it shows.</summary>
+    public double From { get; private set; }
+    public double To { get; private set; } = 1;
+    public bool Zoomed => From > 0 || To < 1;
+
+    /// <summary>The smallest part a zoom can show.</summary>
+    public abstract double Least { get; }
+
+    /// <summary>Whether the scale runs against the pixels.</summary>
+    public bool Flipped => End < Start;
+
+    /// <summary>Where a value is on the whole scale, from 0 to 1, or null when the scale has no place for it.</summary>
+    protected abstract double? PartOf(ChartValue value);
+
+    /// <summary>The place of a part of the scale.</summary>
+    public double Place(double part) => Start + (part - From) / (To - From) * (End - Start);
+
+    /// <summary>The part of the scale at a place.</summary>
+    public double PartAt(double place) => From + (End == Start ? 0 : (place - Start) / (End - Start)) * (To - From);
+
+    /// <summary>The value at a place, or no value outside the plot.</summary>
+    public ChartValue Invert(double place) => place < Math.Min(Start, End) - 1e-6 || place > Math.Max(Start, End) + 1e-6 ? default : PartAt(place) is >= -1e-9 and <= 1 + 1e-9 and var part ? ValueAt(Math.Clamp(part, 0, 1)) : default;
+
+    protected abstract ChartValue ValueAt(double part);
+
+    /// <summary>The ends of a range on the whole scale, or null when it has nothing in common with it.</summary>
+    public abstract (double From, double To)? Parts(ChartRange range);
+
+    /// <summary>Two parts as a range of values.</summary>
+    public abstract ChartRange Between(double from, double to);
+
+    /// <summary>The nearest window the scale can show.</summary>
+    public virtual (double From, double To) Fit(double from, double to)
+    {
+        var size = Math.Clamp(to - from, Least, 1);
+        from = Math.Clamp(from, 0, 1 - size);
+        return (from, from + size);
+    }
+
+    public void Show(ChartRange? range)
+    {
+        if (range is null || Parts(range) is not { } parts) return;
+        (From, To) = Fit(parts.From, parts.To);
+    }
+
     public void Range(double start, double end) => (Start, End) = axis.Reverse ? (end, start) : (start, end);
 
     /// <summary>Where a value is, or null when the scale has no place for it.</summary>
@@ -88,12 +139,43 @@ internal sealed class DiscreteScale(ChartAxis axis, CultureInfo culture, List<Ch
 
     public override bool Discrete => true;
     public int Count => categories.Count;
-    public double Step => Length / Math.Max(1, categories.Count);
+    public double Step => Length / Math.Max(1, categories.Count) / (To - From);
     public override double Band => point ? 0 : Step * (1 - _padding);
-    public override double? At(ChartValue value) => _slots.TryGetValue(value, out var slot) ? Start + (slot + 0.5) * (End - Start) / categories.Count : null;
+    public override double Least => 1d / Math.Max(1, categories.Count);
+    public override double? At(ChartValue value) => !_slots.TryGetValue(value, out var slot) ? null : Zoomed ? Place((slot + 0.5) / categories.Count) : Start + (slot + 0.5) * (End - Start) / categories.Count;
+    protected override double? PartOf(ChartValue value) => _slots.TryGetValue(value, out var slot) ? (slot + 0.5) / categories.Count : null;
+    protected override ChartValue ValueAt(double part) => categories.Count == 0 ? default : categories[Slot(part)];
+    private int Slot(double part) => Math.Clamp((int)Math.Floor(part * categories.Count + 1e-9), 0, categories.Count - 1);
+
+    public override (double From, double To)? Parts(ChartRange range)
+    {
+        // An end that is not a category of the axis any more is the end of the axis.
+        bool from = _slots.TryGetValue(range.From, out var a), to = _slots.TryGetValue(range.To, out var b);
+        if (!from && !to) return null;
+        if (!from) a = 0;
+        if (!to) b = categories.Count - 1;
+        return ((double)Math.Min(a, b) / categories.Count, (Math.Max(a, b) + 1d) / categories.Count);
+    }
+
+    public override ChartRange Between(double from, double to)
+    {
+        if (categories.Count == 0) return new(default, default);
+        var a = Slot(from);
+        var b = Math.Clamp((int)Math.Ceiling(to * categories.Count - 1e-9) - 1, a, categories.Count - 1);
+        return new(categories[a], categories[b]) { Values = categories.GetRange(a, b - a + 1) };
+    }
+
+    // Whole categories: a band cut in two is hard to read.
+    public override (double From, double To) Fit(double from, double to)
+    {
+        var count = Math.Max(1, categories.Count);
+        var size = Math.Clamp((int)Math.Round((to - from) * count, MidpointRounding.AwayFromZero), 1, count);
+        var first = Math.Clamp((int)Math.Round(from * count, MidpointRounding.AwayFromZero), 0, count - size);
+        return ((double)first / count, first + size == count ? 1 : (double)(first + size) / count);
+    }
     // A number that is a category is a name (a year, a store): it has no thousands separator.
     public override string Text(ChartValue value) => Axis.Custom(value, Culture) ?? value.ToText(value.Kind == ChartValueKind.Number ? "0.###" : null, Culture);
-    public override IReadOnlyList<AxisTick> Ticks(int count) => categories.Select(c => new AxisTick(At(c)!.Value, Text(c), false)).ToList();
+    public override IReadOnlyList<AxisTick> Ticks(int count) => (Zoomed ? Between(From, To).Values : categories).Select(c => new AxisTick(At(c)!.Value, Text(c), false)).ToList();
 }
 
 internal sealed class ContinuousScale : PlacedScale
@@ -179,7 +261,65 @@ internal sealed class ContinuousScale : PlacedScale
 
     public override bool Discrete => false;
 
-    public override double Band => _gap <= 0 || _kind is not (ChartScale.Linear or ChartScale.Time) ? 0 : _gap / (_max - _min) * Length * (1 - Math.Clamp(Axis.Padding ?? 0.28, 0, 0.95));
+    private double Unwarp(double w) => _kind switch
+    {
+        ChartScale.Log => Math.Pow(10, w),
+        ChartScale.Sqrt => Math.Sign(w) * w * w,
+        ChartScale.Symlog => Math.Sign(w) * (Math.Exp(Math.Abs(w)) - 1),
+        _ => w,
+    };
+
+    // Past this the drawing would need coordinates that a browser rounds.
+    public override double Least => 1d / 2000;
+
+    protected override double? PartOf(ChartValue value)
+    {
+        if (value.Kind != (_kind == ChartScale.Time ? ChartValueKind.Time : ChartValueKind.Number) || (_kind == ChartScale.Log && value.Number <= 0)) return null;
+        return (Warp(value.Number) - _low) / (_high - _low);
+    }
+
+    protected override ChartValue ValueAt(double part)
+    {
+        // The value of a pixel, with no more figures than the pixel has: the ends of the scale are exact.
+        if (part <= 0) return Of(_min);
+        if (part >= 1) return Of(_max);
+        double Raw(double at) => Unwarp(_low + Math.Clamp(at, 0, 1) * (_high - _low));
+        var pixel = (To - From) / Math.Max(1, Length);
+        double value = Raw(part), size = Math.Abs(Raw(part + pixel / 2) - Raw(part - pixel / 2));
+        if (_kind == ChartScale.Time)
+        {
+            foreach (var unit in (ReadOnlySpan<long>)[TimeSpan.TicksPerDay, TimeSpan.TicksPerHour, TimeSpan.TicksPerMinute, TimeSpan.TicksPerSecond, TimeSpan.TicksPerMillisecond])
+            {
+                if (unit <= size) return Of(Math.Clamp(Math.Round(value / unit) * unit, _min, _max));
+            }
+            return Of(value);
+        }
+        if (!(size > 0)) return Of(value);
+        var figures = -(int)Math.Floor(Math.Log10(size));
+        var tidy = figures is >= 0 and <= 15 ? Math.Round(value, figures) : figures > 15 ? value : Math.Round(value / Math.Pow(10, -figures)) * Math.Pow(10, -figures);
+        return Of(Math.Clamp(tidy, _min, _max));
+    }
+
+    private ChartValue Of(double value) => _kind == ChartScale.Time ? ChartValue.Of(new DateTime((long)Math.Clamp(value, 0, DateTime.MaxValue.Ticks))) : ChartValue.Of(value);
+
+    public override (double From, double To)? Parts(ChartRange range)
+    {
+        if (PartOf(range.From) is not { } a || PartOf(range.To) is not { } b) return null;
+        (a, b) = (Math.Min(a, b), Math.Max(a, b));
+        return b < 0 || a > 1 ? null : (Math.Max(0, a), Math.Min(1, b));
+    }
+
+    public override ChartRange Between(double from, double to) => new(ValueAt(from), ValueAt(to));
+
+    // The ends of what shows, for the ticks.
+    private (double Min, double Max, double Low, double High) Seen()
+    {
+        if (!Zoomed) return (_min, _max, _low, _high);
+        double low = _low + From * (_high - _low), high = _low + To * (_high - _low);
+        return (Unwarp(low), Unwarp(high), low, high);
+    }
+
+    public override double Band => _gap <= 0 || _kind is not (ChartScale.Linear or ChartScale.Time) ? 0 : _gap / (_max - _min) / (To - From) * Length * (1 - Math.Clamp(Axis.Padding ?? 0.28, 0, 0.95));
 
     public override double? At(ChartValue value)
     {
@@ -192,29 +332,30 @@ internal sealed class ContinuousScale : PlacedScale
         if (_kind == ChartScale.Log && value <= 0) return null;
         // Far out of the plot is as good as just outside, and keeps the coordinates short.
         var part = Math.Clamp((Warp(value) - _low) / (_high - _low), -50, 50);
-        return Start + part * (End - Start);
+        return Zoomed ? Place(part) : Start + part * (End - Start);
     }
 
     public override IReadOnlyList<AxisTick> Ticks(int count)
     {
+        var (min, max, low, high) = Seen();
         if (_kind == ChartScale.Time)
         {
-            var (from, to) = (new DateTime((long)Math.Clamp(_min, 0, DateTime.MaxValue.Ticks)), new DateTime((long)Math.Clamp(_max, 0, DateTime.MaxValue.Ticks)));
-            return TickMath.Time(from, to, count, Culture).Select(t => new AxisTick(At(t.Time.Ticks)!.Value, Axis.Custom(ChartValue.Of(t.Time), Culture) ?? t.Label, false)).ToList();
+            var (from, to) = (new DateTime((long)Math.Clamp(min, 0, DateTime.MaxValue.Ticks)), new DateTime((long)Math.Clamp(max, 0, DateTime.MaxValue.Ticks)));
+            return TickMath.Time(from, to, count, Culture, Zoomed).Select(t => new AxisTick(At(t.Time.Ticks)!.Value, Axis.Custom(ChartValue.Of(t.Time), Culture) ?? t.Label, false)).ToList();
         }
         var values = _kind switch
         {
-            ChartScale.Log => TickMath.Log(_min, _max, count),
-            ChartScale.Symlog => TickMath.Symlog(_min, _max, count) ?? Spread(TickMath.Linear(_low, _high, count).Select(w => Round(Math.Sign(w) * (Math.Exp(Math.Abs(w)) - 1)))),
-            ChartScale.Sqrt => Spread(TickMath.Linear(_low, _high, count).Select(w => Round(Math.Sign(w) * w * w))),
-            _ => TickMath.Linear(_min, _max, count),
+            ChartScale.Log => TickMath.Log(min, max, count),
+            ChartScale.Symlog => TickMath.Symlog(min, max, count) ?? Spread(TickMath.Linear(low, high, count).Select(w => Round(Math.Sign(w) * (Math.Exp(Math.Abs(w)) - 1))), min, max),
+            ChartScale.Sqrt => Spread(TickMath.Linear(low, high, count).Select(w => Round(Math.Sign(w) * w * w)), min, max),
+            _ => TickMath.Linear(min, max, count),
         };
-        var format = _kind == ChartScale.Linear && values.Count > 1 ? "N" + TickMath.Decimals(TickMath.Step(_max - _min, count)) : null;
+        var format = _kind == ChartScale.Linear && values.Count > 1 ? "N" + TickMath.Decimals(TickMath.Step(max - min, count)) : null;
         return values.Select(v => new AxisTick(At(v)!.Value, Axis.Custom(v, Culture) ?? ChartValue.Of(v).ToText(format, Culture), v == 0)).ToList();
     }
 
     // Even steps of a warped scale fall on odd values: keep one or two figures, and drop what leaves the scale or repeats.
-    private List<double> Spread(IEnumerable<double> values) => values.Where(v => v >= _min && v <= _max).Distinct().ToList();
+    private static List<double> Spread(IEnumerable<double> values, double min, double max) => values.Where(v => v >= min && v <= max).Distinct().ToList();
 
     private static double Round(double v)
     {

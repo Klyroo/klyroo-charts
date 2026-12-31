@@ -22,7 +22,7 @@ internal static class PlotTheme
         "motion-safe:data-[animate=grow]:[&_[data-mark]]:[transform-box:fill-box] motion-safe:data-[animate=grow]:[&_[data-mark]]:origin-center motion-safe:data-[animate=grow]:[&_[data-mark]]:[transition:opacity_600ms,scale_600ms_cubic-bezier(0.22,1,0.36,1)] motion-safe:data-[animate=grow]:[&_[data-mark]]:starting:[opacity:0] motion-safe:data-[animate=grow]:[&_[data-mark]]:starting:[scale:0.94]";
 
     public static ComponentTheme Create() =>
-        new ComponentTheme("plot", "root", "plot", "svg", "crosshair", "halo", "marker", "empty", "tooltip", "tooltipTitle", "tooltipRow", "tooltipIndicator", "tooltipLabel", "tooltipValue", "status",
+        new ComponentTheme("plot", "root", "plot", "svg", "crosshair", "halo", "marker", "selection", "empty", "tooltip", "tooltipTitle", "tooltipRow", "tooltipIndicator", "tooltipLabel", "tooltipValue", "status", "controls", "control", "controlIcon",
                 "legend", "legendItem", "legendButton", "legendSwatch", "legendLabel", "scale", "scaleLabel", "scaleSteps", "details", "summary", "tableWrapper", "table", "caption", "tr", "th", "td")
             .Slot("root", "group/plot relative block w-full text-(--klyroo-text) " + Tones + " " + Entrance)
             .Slot("plot", "relative w-full rounded-sm " + Focus)
@@ -30,6 +30,7 @@ internal static class PlotTheme
             .Slot("crosshair", "pointer-events-none stroke-(--klyroo-border-accented) opacity-70")
             .Slot("halo", "pointer-events-none fill-(--kly-plot-color) opacity-20")
             .Slot("marker", "pointer-events-none fill-(--kly-plot-color) stroke-(--klyroo-bg) stroke-2")
+            .Slot("selection", "pointer-events-none fill-(--kly-plot-color)/14 stroke-(--kly-plot-color)/80")
             .Slot("empty", "pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-(--klyroo-text-muted)")
             .Slot("tooltip", "pointer-events-none invisible absolute left-0 top-0 z-10 w-max min-w-36 max-w-full rounded-lg border border-(--klyroo-border) bg-(--klyroo-bg-overlay) px-3 py-2 text-xs text-(--klyroo-text) opacity-0 shadow-xl " +
                              "data-[state=open]:visible data-[state=open]:opacity-100 motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out")
@@ -39,6 +40,10 @@ internal static class PlotTheme
             .Slot("tooltipLabel", "text-(--klyroo-text-muted)")
             .Slot("tooltipValue", "ms-auto ps-4 font-semibold tabular-nums text-(--klyroo-text-highlighted)")
             .Slot("status", "sr-only")
+            // The order of the arrows is that of the plot, which runs from left to right in every language.
+            .Slot("controls", "mt-2 flex items-center justify-end gap-1")
+            .Slot("control", "inline-flex size-7 cursor-pointer items-center justify-center rounded-(--klyroo-radius) text-(--klyroo-text-muted) hover:bg-(--klyroo-bg-elevated) hover:text-(--klyroo-text-highlighted) aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-(--klyroo-text-muted) " + Focus)
+            .Slot("controlIcon", "size-4 shrink-0")
             .Slot("legend", "mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs text-(--klyroo-text-muted)")
             .Slot("legendItem", "flex items-center gap-1.5")
             // A target of 24 pixels (WCAG 2.5.8), and a line through the name as well as the lighter color once the series is hidden.
@@ -58,5 +63,7 @@ internal static class PlotTheme
             .Variant("table", "hidden", "tableWrapper", "sr-only")
             .Variant("table", "visible", "tableWrapper", "mt-4 overflow-x-auto rounded-(--klyroo-radius) border border-(--klyroo-border)")
             .Variant("table", "toggle", "tableWrapper", "mt-2 overflow-x-auto rounded-(--klyroo-radius) border border-(--klyroo-border)")
+            // Up and down scrolls the page unless the chart needs it. While it is moved, before .NET draws it again, lines keep their width.
+            .Variant("gestures", "on", "svg", "select-none group-data-[touch=none]/plot:touch-none group-data-zoomed/plot:cursor-grab group-data-brush/plot:cursor-crosshair data-moving:cursor-grabbing data-moving:[&_[data-move]_*]:[vector-effect:non-scaling-stroke]")
             .Default("table", "hidden");
 }

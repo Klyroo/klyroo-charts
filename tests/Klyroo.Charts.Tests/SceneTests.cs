@@ -148,6 +148,7 @@ public class SceneTests
 
         var bubbles = new ChartDefinition { Marks = [Mark.Dot(new[] { (3.0, 1.0, 2500.0) }, p => p.Item1, p => p.Item2) with { Size = p => p.Item3, SizeLabel = "Size" }] }.Render(600, 300, En).Table;
         Assert.Equal([3, 1, 2500], bubbles.Values[0]);
+        Assert.Equal("Size", bubbles.Headers[^1]);
 
         // A range has no single value: its text is the value. A missing one stays missing.
         var ranges = new ChartDefinition { Marks = [Mark.BarY(new[] { ("a", 1.0, 4.0) }, r => r.Item1, r => r.Item3) with { From = r => r.Item2 }] }.Render(600, 300, En).Table;
@@ -155,6 +156,21 @@ public class SceneTests
         var gap = new ChartDefinition { Marks = [Mark.BarY(new[] { ("a", "x", 1.0), ("b", "y", 2.0) }, r => r.Item1, r => r.Item3) with { ColorBy = r => r.Item2 }] }.Render(600, 300, En).Table;
         Assert.True(gap.Values[0][2].IsNone);
         Assert.All(gap.Rows.Zip(gap.Values), r => Assert.Equal(r.First.Count, r.Second.Count));
+    }
+
+    [Fact]
+    public void Bubbles_are_drawn_from_the_largest_and_read_in_the_order_of_the_rows()
+    {
+        (string Family, double X, double Y, double Size)[] rows = [("Sedans", 1, 44, 90), ("Sedans", 2, 27, 250), ("SUVs", 3, 18, 340)];
+        var scene = new ChartDefinition { Marks = [Mark.Dot(rows, r => r.X, r => r.Y) with { ColorBy = r => r.Family, Size = r => r.Size }] }.Render(600, 300, En);
+
+        // The largest bubble has the largest number of rows and comes last: its order must not become the one of the series.
+        Assert.EndsWith("Series: Sedans (27 to 44), SUVs (18 to 18).", scene.Description, StringComparison.Ordinal);
+        Assert.Equal(["Sedans", "SUVs"], scene.Legend.Select(l => l.Name));
+        Assert.Equal(["1", "2", "3"], scene.Table.Rows.Select(r => r[0]));
+        Assert.Equal([2, 1, 0], scene.Layers.SelectMany(l => l.Nodes).OfType<ChartPathNode>().Where(n => n.Point is >= 0).Select(n => n.Point));
+        // A size without a label of its own says whose it is: a screen reader would read a number alone.
+        Assert.Contains("Size of Sedans", scene.Table.Headers);
     }
 
     [Fact]

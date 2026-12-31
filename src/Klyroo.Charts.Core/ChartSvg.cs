@@ -134,7 +134,11 @@ public static class ChartSvg
             .Concat(scene.Legend.Where(l => l.Texture > 0).Select(l => (l.Texture, Color: theme.Resolve(l.Color)))).Distinct().ToList();
         var gradients = Gradients(scene);
         svg.Append("<defs>");
-        svg.Append(CultureInfo.InvariantCulture, $"<clipPath id=\"{id}c\"><rect x=\"{N(scene.PlotLeft)}\" y=\"{N(scene.PlotTop)}\" width=\"{N(scene.PlotRight - scene.PlotLeft)}\" height=\"{N(scene.PlotBottom - scene.PlotTop)}\"/></clipPath>");
+        for (var i = 0; i < scene.Panels.Count; i++)
+        {
+            var (x, y, w, h) = Cut(scene.Panels[i]);
+            svg.Append(CultureInfo.InvariantCulture, $"<clipPath id=\"{ClipId(i)}\"><rect x=\"{N(x)}\" y=\"{N(y)}\" width=\"{N(w)}\" height=\"{N(h)}\"/></clipPath>");
+        }
         for (var i = 0; i < textures.Count; i++)
         {
             var (texture, color) = textures[i];
@@ -150,12 +154,14 @@ public static class ChartSvg
 
         foreach (var layer in scene.Layers)
         {
-            svg.Append(layer.Clip ? $"<g clip-path=\"url(#{id}c)\">" : "<g>");
+            svg.Append(layer.Clip ? $"<g clip-path=\"url(#{ClipId(layer.Panel)})\">" : "<g>");
             foreach (var node in layer.Nodes) Node(svg, node, theme, Fill);
             svg.Append("</g>");
         }
         Legend(svg, scene, legend, theme, Fill);
         return svg.Append("</svg>").ToString();
+
+        string ClipId(int panel) => id + "c" + (panel == 0 ? "" : panel.ToString(CultureInfo.InvariantCulture));
 
         string Fill(ChartStyle style)
         {
@@ -165,6 +171,10 @@ public static class ChartSvg
                 : hex;
         }
     }
+
+    /// <summary>What a panel shows of a layer that is cut.</summary>
+    internal static (double X, double Y, double Width, double Height) Cut(ChartPanel panel) =>
+        (panel.Left - panel.Bleed, panel.Top - panel.Bleed, Math.Max(0, panel.Right - panel.Left) + 2 * panel.Bleed, Math.Max(0, panel.Bottom - panel.Top) + 2 * panel.Bleed);
 
     /// <summary>The gradients a scene needs, each once.</summary>
     internal static List<(ChartColor Fill, double Opacity, ChartGradient Gradient)> Gradients(ChartScene scene) =>
@@ -213,7 +223,7 @@ public static class ChartSvg
         double at = double.MaxValue;
         foreach (var item in scene.Legend.Where(l => !l.Hidden))
         {
-            var width = ChartText.Width(item.Name, 12) + 44;
+            var width = ChartText.Width(item.Text, 12) + 44;
             if (at + width > scene.Width || rows.Count == 0)
             {
                 rows.Add([]);
@@ -233,7 +243,7 @@ public static class ChartSvg
             foreach (var (item, x) in row)
             {
                 foreach (var node in Swatch(item, x, y)) Node(svg, node, theme, fill);
-                Node(svg, new ChartTextNode(item.Name, x + 28, y) { Anchor = ChartAnchor.Start, Size = 12, Color = ChartColor.Text }, theme, fill);
+                Node(svg, new ChartTextNode(item.Text, x + 28, y) { Anchor = ChartAnchor.Start, Size = 12, Color = ChartColor.Text }, theme, fill);
             }
             y += 20;
         }

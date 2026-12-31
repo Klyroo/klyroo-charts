@@ -78,8 +78,11 @@ internal static class TickMath
         (Unit.Month, 1, 30.4 * TimeSpan.TicksPerDay), (Unit.Month, 3, 91.3 * TimeSpan.TicksPerDay), (Unit.Month, 6, 182.6 * TimeSpan.TicksPerDay),
     ];
 
-    /// <summary>Times on whole units, each with the label that says what changes from the one before.</summary>
-    public static List<(DateTime Time, string Label)> Time(DateTime min, DateTime max, int count, CultureInfo culture)
+    /// <summary>
+    /// Times on whole units, each with the label that says what changes from the one before. A first time that is <paramref name="dated"/> says its day too, for a zoom that leaves
+    /// no other on the axis.
+    /// </summary>
+    public static List<(DateTime Time, string Label)> Time(DateTime min, DateTime max, int count, CultureInfo culture, bool dated = false)
     {
         var span = (double)(max.Ticks - min.Ticks);
         if (span <= 0) return [(min, min.ToString(min.TimeOfDay == TimeSpan.Zero ? "d" : "g", culture))];
@@ -116,6 +119,7 @@ internal static class TickMath
         }
         var labels = new List<(DateTime, string)>(times.Count);
         for (var i = 0; i < times.Count; i++) labels.Add((times[i], Label(times[i], i == 0 ? null : times[i - 1], unit, culture)));
+        if (dated && labels.Count > 0 && unit <= Unit.Hour && times[0].TimeOfDay != TimeSpan.Zero) labels[0] = (times[0], Day(times[0], culture) + " " + labels[0].Item2);
         return labels;
     }
 
@@ -158,16 +162,16 @@ internal static class TickMath
         }
     }
 
+    // "MMMM d" or "d MMMM", with the short name of the month.
+    private static string Day(DateTime t, CultureInfo culture) => t.ToString(culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), culture);
+
     private static string Label(DateTime t, DateTime? before, Unit unit, CultureInfo culture)
     {
-        var dates = culture.DateTimeFormat;
-        // "MMMM d" or "d MMMM", with the short name of the month.
-        var day = dates.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
         return unit switch
         {
             Unit.Second => t.ToString("T", culture),
-            Unit.Minute or Unit.Hour => t.TimeOfDay == TimeSpan.Zero ? t.ToString(day, culture) : t.ToString("t", culture),
-            Unit.Day or Unit.Week => t.ToString(day, culture),
+            Unit.Minute or Unit.Hour => t.TimeOfDay == TimeSpan.Zero ? Day(t, culture) : t.ToString("t", culture),
+            Unit.Day or Unit.Week => Day(t, culture),
             Unit.Month => before is null ? t.ToString("MMM yyyy", culture) : before.Value.Year != t.Year ? t.ToString("yyyy", culture) : t.ToString("MMM", culture),
             _ => t.ToString("yyyy", culture),
         };

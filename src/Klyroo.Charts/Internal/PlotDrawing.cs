@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -9,6 +10,7 @@ internal sealed class PlotDrawing : IComponent
     private RenderHandle _handle;
     private ChartScene? _scene;
     private string _id = "";
+    private bool _moves;
 
     public void Attach(RenderHandle renderHandle) => _handle = renderHandle;
 
@@ -16,9 +18,11 @@ internal sealed class PlotDrawing : IComponent
     {
         var scene = parameters.GetValueOrDefault<ChartScene>("Scene")!;
         _id = parameters.GetValueOrDefault<string>("Id")!;
-        if (!ReferenceEquals(scene, _scene))
+        // Whether the browser moves the drawing while it waits for the next one.
+        var moves = parameters.GetValueOrDefault<bool>("Moves");
+        if (!ReferenceEquals(scene, _scene) || moves != _moves)
         {
-            _scene = scene;
+            (_scene, _moves) = (scene, moves);
             _handle.Render(Build);
         }
         return Task.CompletedTask;
@@ -31,15 +35,19 @@ internal sealed class PlotDrawing : IComponent
             .Concat(scene.Legend.Where(l => l.Texture > 0).Select(l => (l.Color, l.Texture)))
             .Distinct().ToList();
         b.OpenElement(0, "defs");
-        b.OpenElement(1, "clipPath");
-        b.AddAttribute(2, "id", _id + "-clip");
-        b.OpenElement(3, "rect");
-        b.AddAttribute(4, "x", N(scene.PlotLeft));
-        b.AddAttribute(5, "y", N(scene.PlotTop));
-        b.AddAttribute(6, "width", N(Math.Max(0, scene.PlotRight - scene.PlotLeft)));
-        b.AddAttribute(7, "height", N(Math.Max(0, scene.PlotBottom - scene.PlotTop)));
-        b.CloseElement();
-        b.CloseElement();
+        for (var i = 0; i < scene.Panels.Count; i++)
+        {
+            var (x, y, width, height) = ChartSvg.Cut(scene.Panels[i]);
+            b.OpenElement(1, "clipPath");
+            b.AddAttribute(2, "id", ClipId(i));
+            b.OpenElement(3, "rect");
+            b.AddAttribute(4, "x", N(x));
+            b.AddAttribute(5, "y", N(y));
+            b.AddAttribute(6, "width", N(width));
+            b.AddAttribute(7, "height", N(height));
+            b.CloseElement();
+            b.CloseElement();
+        }
         foreach (var (color, texture) in fills) Pattern(b, _id, color, texture);
         foreach (var (fill, opacity, gradient) in ChartSvg.Gradients(scene)) Gradient(b, _id, fill, opacity, gradient);
         b.CloseElement();
@@ -48,19 +56,42 @@ internal sealed class PlotDrawing : IComponent
             b.OpenElement(20, "g");
             b.AddAttribute(21, "data-layer", layer.Name);
             if (layer.Kind == ChartLayerKind.Mark) b.AddAttribute(24, "data-mark", "");
-            if (layer.Clip)
+            var moves = _moves && layer.Kind is ChartLayerKind.Mark or ChartLayerKind.Brush;
+            if (_moves && scene.Panels.Count > 1) b.AddAttribute(25, "data-panel", layer.Panel);
+            if (layer.Clip || moves)
             {
                 // A group of its own: the entrance of a mark has another clip.
-                b.OpenElement(25, "g");
-                b.AddAttribute(26, "clip-path", $"url(#{_id}-clip)");
+                b.OpenElement(26, "g");
+                b.AddAttribute(27, layer.Clip ? "clip-path" : "data-clip", $"url(#{ClipId(layer.Panel)})");
             }
-            b.OpenRegion(27);
-            foreach (var node in layer.Nodes) Node(b, node, _id);
+            if (moves)
+            {
+                b.OpenElement(28, "g");
+                b.AddAttribute(29, "data-move", "");
+            }
+            b.OpenRegion(30);
+            foreach (var node in layer.Nodes)
+            {
+                if (_moves && node.Tick != ChartAxes.None)
+                {
+                    b.OpenElement(32, "g");
+                    b.AddAttribute(33, "data-tick", node.Tick == ChartAxes.X ? "x" : "y");
+                    b.OpenRegion(34);
+                    Node(b, node, _id);
+                    b.CloseRegion();
+                    b.CloseElement();
+                    continue;
+                }
+                Node(b, node, _id);
+            }
             b.CloseRegion();
-            if (layer.Clip) b.CloseElement();
+            if (moves) b.CloseElement();
+            if (layer.Clip || moves) b.CloseElement();
             b.CloseElement();
         }
     }
+
+    private string ClipId(int panel) => _id + "-clip" + (panel == 0 ? "" : panel.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>One shape of a scene, or the swatch of a legend.</summary>
     public static void Node(RenderTreeBuilder b, ChartNode node, string id)

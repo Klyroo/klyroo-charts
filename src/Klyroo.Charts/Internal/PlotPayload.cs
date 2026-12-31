@@ -7,9 +7,12 @@ namespace Klyroo.Charts.Internal;
 internal static class PlotPayload
 {
     // Kept in step with wwwroot/Klyroo.Charts.lib.module.js.
-    public static string? Write(ChartScene scene)
+    /// <param name="scene">The scene.</param>
+    /// <param name="handled">The last zoom or selection of the browser that the scene follows, or null when the browser cannot ask for any.</param>
+    public static string? Write(ChartScene scene, int? handled = null)
     {
-        if (scene.Groups.Count == 0) return null;
+        var asks = handled is not null && (scene.Zoomable | scene.Brushable) != ChartAxes.None;
+        if (scene.Groups.Count == 0 && !asks) return null;
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream))
         {
@@ -18,11 +21,38 @@ internal static class PlotPayload
             json.WriteStartArray("b");
             foreach (var side in (ReadOnlySpan<double>)[scene.PlotLeft, scene.PlotTop, scene.PlotRight, scene.PlotBottom]) Number(json, side);
             json.WriteEndArray();
+            // The panels, when there are several. Each group then says which one it is in.
+            var cut = scene.Panels.Count > 1;
+            if (cut)
+            {
+                json.WriteStartArray("q");
+                foreach (var panel in scene.Panels)
+                {
+                    json.WriteStartArray();
+                    foreach (var side in (ReadOnlySpan<double>)[panel.Left, panel.Top, panel.Right, panel.Bottom]) Number(json, side);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+            }
+            if (asks)
+            {
+                json.WriteNumber("n", handled!.Value);
+                if (scene.Zoomable != ChartAxes.None)
+                {
+                    json.WriteStartObject("z");
+                    if (scene.Zoomable.HasFlag(ChartAxes.X)) Window(json, "x", scene.WindowX!.Value);
+                    if (scene.Zoomable.HasFlag(ChartAxes.Y)) Window(json, "y", scene.WindowY!.Value);
+                    json.WriteEndObject();
+                }
+                if (scene.Brushable != ChartAxes.None) json.WriteString("s", Axes(scene.Brushable));
+                if (scene.Brush is not null) json.WriteNumber("k", 1);
+            }
             json.WriteStartArray("g");
             foreach (var group in scene.Groups)
             {
                 json.WriteStartObject();
                 json.WriteString("t", group.Title);
+                if (cut) json.WriteNumber("q", group.Panel);
                 Number(json, "x", group.X);
                 Number(json, "y", group.Y);
                 json.WriteStartArray("r");
@@ -71,6 +101,16 @@ internal static class PlotPayload
             json.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    public static string Axes(ChartAxes axes) => axes switch { ChartAxes.X => "x", ChartAxes.Y => "y", _ => "xy" };
+
+    // What shows of an axis, as shares of all of it, and the least it can show.
+    private static void Window(Utf8JsonWriter json, string name, ChartWindow window)
+    {
+        json.WriteStartArray(name);
+        foreach (var part in (ReadOnlySpan<double>)[window.From, window.To, window.Least]) json.WriteNumberValue(Math.Round(part, 7));
+        json.WriteEndArray();
     }
 
     private static void Color(Utf8JsonWriter json, ChartColor color) => json.WriteStringValue(color.IsHexValue ? color.Value : PlotPaint.Token(color) ?? "neutral");
