@@ -96,7 +96,7 @@ public sealed record BarMark<T> : ChartMark<T>
         // Bars laid over one another in a category: an edge in the color of the page tells them apart.
         var edged = arrange == ChartArrange.Overlap && segments.Select(s => s.Category).Distinct().Count() < segments.Count;
         var beside = arrange == ChartArrange.Group ? segments.Select(s => s.Look).Distinct().OrderBy(l => l.Slot).ToList() : [];
-        var label = (_across ? plan.Definition.X.Label : plan.Definition.Y.Label) ?? "";
+        var label = (_across ? plan.Definition.X.Label : plan.YAxis.Label) ?? "";
         return b =>
         {
             var (along, scale) = _across ? (b.Y, b.X) : (b.X, b.Y);

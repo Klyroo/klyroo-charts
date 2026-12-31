@@ -16,6 +16,12 @@ public abstract record ChartMark
     /// <summary>The color of the mark. Defaults to the palette of the chart, in the order of the series.</summary>
     public ChartColor? Color { get; init; }
 
+    /// <summary>
+    /// The vertical axis the mark is read on: <see cref="ChartDefinition.Y"/> by default, or <see cref="ChartDefinition.Y2"/> on the right for a measure in another unit.
+    /// A mark with no axis, such as a pie, does not use it.
+    /// </summary>
+    public ChartYAxis Axis { get; init; }
+
     /// <summary>Whether the pointer and the keyboard reach the values of the mark, and the data table lists them.</summary>
     public bool Focusable { get; init; } = true;
 
@@ -63,7 +69,7 @@ public abstract record ChartMark<T> : ChartMark
     }
 }
 
-/// <summary>The place of a chart in its scene: the sides of the plot, and where each value goes. A <see cref="Mark.Custom"/> mark draws with it.</summary>
+/// <summary>The place of a chart in its scene: the sides of the plot, and where each value goes. A <see cref="Mark.Custom"/> mark draws with it, and its y is that of the axis the mark chose.</summary>
 public sealed class ChartFrame
 {
     internal ChartFrame(double left, double top, double right, double bottom, PlacedScale x, PlacedScale y)

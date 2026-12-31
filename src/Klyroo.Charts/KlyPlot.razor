@@ -193,9 +193,19 @@
     {
         var wanted = (Definition, (double)(Responsive ? _measured ?? Width : Width), (double)Height, Culture ?? FormatCulture, Messages, _hiddenVersion, Options.Extension<KlyrooChartsOptions>().Patterns);
         if (_scene is not null && ReferenceEquals(wanted.Definition, _drawn.Definition) && wanted.Equals(_drawn)) return;
-        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = TextsOf(Messages), Patterns = wanted.Patterns });
+        _scene = Definition.Render(wanted.Item2, wanted.Item3, new() { Culture = wanted.Item4, HiddenSeries = _hidden, Texts = Words, Patterns = wanted.Patterns });
         _payload = PlotPayload.Write(_scene);
         _drawn = wanted;
+    }
+
+    // The words of Klyroo.UI, those it does not have, then what the app changes.
+    private ChartTexts Words
+    {
+        get
+        {
+            var texts = PlotWords.Add(TextsOf(Messages), CurrentLocale.Code);
+            return Options.Extension<KlyrooChartsOptions>().Texts?.Invoke(CurrentLocale.Code, texts) ?? texts;
+        }
     }
 
     private static ChartTexts TextsOf(KlyMessages m) => new()
@@ -239,7 +249,7 @@
         return OnSelect.InvokeAsync(new ChartSelection(group, point));
     }
 
-    private RenderFragment Entry(ChartLegendItem item) => @<text><svg viewBox="0 0 20 12" direction="ltr" aria-hidden="true" class="@_slots["legendSwatch"]">@Swatch(item)</svg><span class="@_slots["legendLabel"]">@item.Name</span></text>;
+    private RenderFragment Entry(ChartLegendItem item) => @<text><svg viewBox="0 0 20 12" direction="ltr" aria-hidden="true" class="@_slots["legendSwatch"]">@Swatch(item)</svg><span class="@_slots["legendLabel"]">@item.Text</span></text>;
 
     // Internal components, which Razor markup cannot name. Each renders again only when what it shows changes.
     private RenderFragment Drawing => builder =>

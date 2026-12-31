@@ -10,6 +10,7 @@ internal sealed class RecordingCanvas : ICanvas
 {
     public int Shapes { get; private set; }
     public int Texts { get; private set; }
+    public List<string> Written { get; } = [];
     public int Depth { get; private set; }
 
     public float DisplayScale { get; set; } = 1;
@@ -46,6 +47,7 @@ internal sealed class RecordingCanvas : ICanvas
     public void DrawString(string value, float x, float y, float width, float height, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment, TextFlow textFlow = TextFlow.ClipBounds, float lineSpacingAdjustment = 0)
     {
         Check(x, y, width, height);
+        Written.Add(value);
         Texts++;
     }
     public void DrawText(IAttributedText value, float x, float y, float width, float height) => Texts++;

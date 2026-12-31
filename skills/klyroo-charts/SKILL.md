@@ -8,6 +8,7 @@ description: Composable charts for .NET, Blazor and .NET MAUI with Klyroo.Charts
 - One simple line, area, bar, donut, funnel or scatter chart over a list: use `KlyChart`. Several marks in one chart, heatmaps, histograms, box plots, waterfalls, radar, treemap, sankey, log scales or SVG export: use `KlyPlot`. Both are in this library.
 - Setup: `AddKlyrooCharts()`, `@using Klyroo.Charts`, and `_content/Klyroo.Charts/klyroo-charts.css` after the Klyroo.UI stylesheets.
 - A chart is `new ChartDefinition { Marks = [...], X = new() {...}, Y = new() {...}, Color = new() {...} }`. Marks come from the `Mark` factory (`LineY`, `AreaY`, `BarY`, `BarX`, `Dot`, `RectY`, `Rect`, `Cell`, `BoxY`, `BoxX`, `RuleY`, `RuleX`, `BandY`, `BandX`, `Link`, `Text`, `Pie`, `Radar`, `Treemap`, `Sankey`, `Custom`) and take their options with `with { ColorBy = ..., Label = ..., Arrange = ... }`. The order of the marks is the paint order.
+- Two units over one x: `Axis = ChartYAxis.Secondary` on a mark, and `Y2 = new() { Label = ... }` on the definition. Avoid it for two measures in the same unit.
 - `BarX` takes the value first, then the category. Bars and areas with `ColorBy` stack unless `Arrange` says otherwise.
 - Hold the definition in a field: an instance created in the markup is laid out again on every render. Replace it to change the data.
 - Colors are tokens (`"chart-1"`, `"primary"`, `"warning"`) or `"#rrggbb"`. Anything else throws. The chart picks a vivid tone of each token by itself: do not lighten or darken them.

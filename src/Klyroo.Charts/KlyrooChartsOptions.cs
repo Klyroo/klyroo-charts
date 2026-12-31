@@ -18,4 +18,10 @@ public sealed class KlyrooChartsOptions : Klyroo.UI.Theming.IKlyThemeExtension
     /// <see cref="ChartColorScale.Patterns"/>.
     /// </summary>
     public bool Patterns { get; set; }
+
+    /// <summary>
+    /// Changes the words of every chart. It receives the code of the locale in effect (<c>"fr"</c>) and the words in that language, and returns the ones to use, usually
+    /// <c>(code, texts) =&gt; texts with { ... }</c>.
+    /// </summary>
+    public Func<string, ChartTexts, ChartTexts>? Texts { get; set; }
 }

@@ -21,7 +21,6 @@ internal static class Describe
             }
             else
             {
-                string NameOf(ChartPoint p) => p.Series ?? (p.Label.Length > 0 ? p.Label : texts.Value);
                 var series = points.GroupBy(NameOf).Take(MostNamed).Select(g =>
                 {
                     var known = g.Where(p => p.Number is not null).ToList();
@@ -34,8 +33,12 @@ internal static class Describe
                     : list;
             }
         }
+        var right = points.Where(p => p.Axis == ChartYAxis.Secondary).Select(NameOf).Distinct().Take(MostNamed).ToList();
+        if (right.Count > 0) text = (text + " " + string.Format(culture, texts.SecondaryAxis, string.Join(", ", right))).Trim();
         if (plan.References.Count > 0) text = (text + " " + string.Format(culture, texts.References, string.Join(", ", plan.References))).Trim();
         return text;
+
+        string NameOf(ChartPoint p) => p.Series ?? (p.Label.Length > 0 ? p.Label : texts.Value);
     }
 
     public static ChartTable Table(PlanContext plan, List<ChartPoint> all, ChartFocus focus)
@@ -43,26 +46,27 @@ internal static class Describe
         var points = Focus.Distinct(all);
         if (points.Count == 0) return new([], []);
         var byRow = plan.Focus == ChartFocus.Y;
-        var first = points[0].Across ?? (byRow ? plan.Definition.Y.Label : plan.X.Any ? plan.Definition.X.Label : null) ?? plan.Texts.Category;
+        var first = points[0].Across ?? (byRow ? AxisOf(points[0]).Label : plan.X.Any ? plan.Definition.X.Label : null) ?? plan.Texts.Category;
 
         // One column per series when each has one value per row, which is how a reader compares them.
-        var names = points.Select(p => p.Series ?? p.Label).Distinct().ToList();
+        var right = points.Exists(p => p.Axis == ChartYAxis.Secondary);
+        var names = points.Select(p => (Name: p.Series ?? p.Label, p.Axis)).Distinct().ToList();
         var plain = points.TrueForAll(p => p.Fields.Count == 0 && p.Across is null);
-        if (plain && points.Select(p => (p.Title, p.Series ?? p.Label)).Distinct().Count() == points.Count)
+        if (plain && points.Select(p => (p.Title, p.Series ?? p.Label, p.Axis)).Distinct().Count() == points.Count)
         {
             var rows = points.GroupBy(p => p.Title).Select(g =>
             {
-                var cells = g.ToDictionary(p => p.Series ?? p.Label, ValueOf);
+                var cells = g.ToDictionary(p => (p.Series ?? p.Label, p.Axis), ValueOf);
                 return (IReadOnlyList<Cell>)[TitleOf(g.First()), .. names.Select(n => cells.GetValueOrDefault(n, new("", default)))];
             });
-            var value = byRow ? plan.Definition.X.Label : plan.Definition.Y.Label;
-            return Of([first, .. names.Select(n => n.Length > 0 ? n : value ?? plan.Texts.Value)], rows);
+            return Of([first, .. names.Select(n => Header(n.Name, n.Axis))], rows);
         }
 
         // Otherwise one row per value, with every field it has.
-        var hasSeries = points.Exists(p => p.Series is not null && p.Series != p.Title);
+        var hasSeries = right || points.Exists(p => p.Series is not null && p.Series != p.Title);
         var fields = points.SelectMany(p => p.Fields).Select(f => f.Label).Distinct().ToList();
-        var label = points.Select(p => p.Label).FirstOrDefault(l => l.Length > 0) ?? plan.Texts.Value;
+        // Two axes measure two things: their column has no name of its own, and each row says what it is.
+        var label = (right && points.Select(p => p.Label).Distinct().Count() > 1 ? null : points.Select(p => p.Label).FirstOrDefault(l => l.Length > 0)) ?? plan.Texts.Value;
         var named = points.Exists(p => p.Name is not null);
         if (plan.Slices) fields = [];
         return Of(
@@ -71,11 +75,19 @@ internal static class Describe
             [
                 .. named ? [new(p.Name ?? "")] : Array.Empty<Cell>(),
                 TitleOf(p),
-                .. hasSeries ? [new(p.Series ?? "")] : Array.Empty<Cell>(),
+                .. hasSeries ? [new(right ? Header(p.Series ?? p.Label, p.Axis) : p.Series ?? "")] : Array.Empty<Cell>(),
                 ValueOf(p),
                 .. plan.Slices ? [new(p.Fields.Count > 0 ? p.Fields[0].Value : "")] : Array.Empty<Cell>(),
                 .. fields.Select(f => FieldOf(p.Fields.FirstOrDefault(own => own.Label == f))),
             ]));
+
+        ChartAxis AxisOf(ChartPoint p) => p.Axis == ChartYAxis.Secondary ? plan.Definition.Y2 : plan.Definition.Y;
+
+        string Header(string name, ChartYAxis axis)
+        {
+            var text = name.Length > 0 ? name : (byRow ? plan.Definition.X : axis == ChartYAxis.Secondary ? plan.Definition.Y2 : plan.Definition.Y).Label ?? plan.Texts.Value;
+            return axis == ChartYAxis.Secondary ? string.Format(plan.Culture, plan.Texts.SecondarySeries, text) : text;
+        }
     }
 
     // A cell as text, and what the text is written from.

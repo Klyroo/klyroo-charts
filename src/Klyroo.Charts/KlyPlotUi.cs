@@ -70,6 +70,7 @@ public sealed record KlyPlotUi : IKlySlotOverrides
         "plot" => Plot,
         "svg" => Svg,
         "crosshair" => Crosshair,
+        "halo" => Halo,
         "marker" => Marker,
         "empty" => Empty,
         "tooltip" => Tooltip,

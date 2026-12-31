@@ -53,7 +53,7 @@ A transform is a function of `ChartTransform` that turns your rows into the rows
 
 All the marks of a chart share two axes and one set of colors. Each mark says which values it needs, then the scale is made to hold them all: this is why a rule at 55 000 makes room for itself. Bars and areas are read by their length, so their axis starts at zero; lines and dots are read by their position, so theirs does not have to. `Zero` changes either.
 
-An axis has one scale. There is no second y axis: two scales side by side suggest a relation that depends only on how they were stretched. Use two charts, or normalize the values.
+A chart has one y axis until a mark asks for the second one with `Axis = ChartYAxis.Secondary`. `Y2` describes it, and it is drawn on the right without a grid. Each y axis has its own scale, and all the marks share the x axis. Use it for two units over the same x, and with care: two scales side by side suggest a relation that depends only on how they were stretched. Two charts, or normalized values, are often easier to read.
 
 Text widths are estimated, slightly wide, because the server has no font. Labels that would overlap are tilted, thinned out or shortened.
 

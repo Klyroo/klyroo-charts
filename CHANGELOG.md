@@ -14,6 +14,9 @@ All notable changes to this project are documented in this file. The format is b
 
 - [Chart examples](https://charts.klyroo.xyz/examples/): 68 charts with their code, in eight themes, light and dark. The page is `docs/examples.md`.
 - Two pages draw every option beside its other values, 97 examples with their code: [options of the marks](https://charts.klyroo.xyz/mark-options/) and [options of the chart](https://charts.klyroo.xyz/chart-options/). The [documentation](https://charts.klyroo.xyz/documentation/) opens on all the charts, and each guide shows what it draws.
+- A second y axis on the right: `Axis = ChartYAxis.Secondary` on a mark, and `ChartDefinition.Y2`. The legend, the tooltip, the table and the description say which series is read on it.
+- `ChartLegendItem.Text` and `Axis`, and `ChartPoint.Axis`.
+- `KlyrooChartsOptions.Texts`, to change the words of every chart.
 - `KlyPlot.Animate`: the marks draw themselves in when the chart appears, unless the reader asks their system for less motion.
 - `ChartStyle.Gradient` and `ChartGradient`, for a shape that fades or goes from one color to another.
 - `AreaMark.Fade`: a surface alone fades toward its axis. `false` keeps one tone.
@@ -35,6 +38,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- `KlyPlotUi.Halo` reaches the ring around a value. It had no effect.
 - The legend shows the dash of a line that sets its own `Dash`: a solid line had a dashed entry.
 - An area or a bar on an axis with `Zero = false` is cut at the edge of the plot. It went on below it, to the place of zero.
 - A `Symlog` scale has its ticks on zero and on powers of ten. A wide scale had only one of them on each side.

@@ -38,6 +38,15 @@ public enum ChartFocus
     None,
 }
 
+/// <summary>The vertical axis a mark is read on: see <see cref="ChartMark.Axis"/>.</summary>
+public enum ChartYAxis
+{
+    /// <summary>The axis on the left, <see cref="ChartDefinition.Y"/>.</summary>
+    Primary,
+    /// <summary>The axis on the right, <see cref="ChartDefinition.Y2"/>.</summary>
+    Secondary,
+}
+
 /// <summary>An axis of a chart and its scale. Every member is optional: an axis that is not described is worked out from the data.</summary>
 public sealed record ChartAxis
 {
@@ -163,6 +172,12 @@ public sealed record ChartDefinition
     /// <summary>The vertical axis.</summary>
     public ChartAxis Y { get; init; } = new();
 
+    /// <summary>
+    /// A second vertical axis, on the right, for the marks whose <see cref="ChartMark.Axis"/> is <see cref="ChartYAxis.Secondary"/>: two measures in two units over the same x.
+    /// It is only drawn when a mark uses it, and has no grid by default.
+    /// </summary>
+    public ChartAxis Y2 { get; init; } = new();
+
     /// <summary>The colors.</summary>
     public ChartColorScale Color { get; init; } = new();
 
@@ -237,6 +252,10 @@ public sealed record ChartTexts
     public string ReferenceLine { get; init; } = "{0} at {1}";
     /// <summary>One band. {0} its label, {1} one end, {2} the other.</summary>
     public string ReferenceBand { get; init; } = "{0} from {1} to {2}";
+    /// <summary>A series read on the right axis, in the legend and in the data table. {0} its name.</summary>
+    public string SecondarySeries { get; init; } = "{0} (right axis)";
+    /// <summary>The series read on the right axis, in the description. {0} their names.</summary>
+    public string SecondaryAxis { get; init; } = "On the right axis: {0}.";
     /// <summary>The header of the first column of the data table when the axis has no label.</summary>
     public string Category { get; init; } = "Category";
     /// <summary>The name of the values when neither the axis nor a series names them.</summary>

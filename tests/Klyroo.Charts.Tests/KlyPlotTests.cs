@@ -160,6 +160,13 @@ public class KlyPlotTests : BunitContext
             Assert.NotNull(typeof(KlyPlotUi).GetProperty(char.ToUpperInvariant(slot[0]) + slot[1..]));
         }
         Assert.Equal("x-steps", overrides.For("scaleSteps"));
+        // Each property reaches its own slot.
+        foreach (var slot in new KlyrooChartsOptions().Plot.Slots.Keys.Where(s => s != "status"))
+        {
+            var ui = new KlyPlotUi();
+            typeof(KlyPlotUi).GetProperty(char.ToUpperInvariant(slot[0]) + slot[1..])!.SetValue(ui, "x-" + slot);
+            Assert.Equal("x-" + slot, ((IKlySlotOverrides)ui).For(slot));
+        }
         var plot = Render<KlyPlot>(p => p.Add(c => c.Definition, Bars).Add(c => c.Ui, new KlyPlotUi { Svg = "x-svg" }).Add(c => c.Class, "x-class"));
         Assert.Contains("x-svg", plot.Find("[data-slot=plot] > svg").ClassName);
         Assert.Contains("x-class", plot.Find("kly-plot").ClassName);

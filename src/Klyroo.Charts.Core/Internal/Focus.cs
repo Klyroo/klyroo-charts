@@ -39,7 +39,7 @@ internal static class Focus
     // A line over an area of the same rows says the same thing twice: the tooltip and the table keep the first.
     public static List<ChartPoint> Distinct(IEnumerable<ChartPoint> points)
     {
-        var seen = new HashSet<(string, string?, string, string)>();
-        return points.Where(p => p.Across is not null || seen.Add((p.Title, p.Series, p.Label, p.Value))).ToList();
+        var seen = new HashSet<(string, string?, string, string, ChartYAxis)>();
+        return points.Where(p => p.Across is not null || seen.Add((p.Title, p.Series, p.Label, p.Value, p.Axis))).ToList();
     }
 }

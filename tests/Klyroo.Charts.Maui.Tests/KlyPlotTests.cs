@@ -110,6 +110,25 @@ public class KlyPlotTests
     }
 
     [Fact]
+    public void A_second_axis_is_drawn_and_named_in_the_legend()
+    {
+        var plot = new KlyPlot
+        {
+            Definition = new()
+            {
+                Marks = [Mark.BarY(Rows[..1], r => r.Month, r => r.Value) with { Label = "Rain" }, Mark.LineY(Rows[..1], r => r.Month, r => r.Value / 10) with { Label = "Heat", Axis = ChartYAxis.Secondary }],
+                Y2 = new() { Label = "°C" },
+            },
+        };
+        Assert.Equal(["Rain", "Heat (right axis)"], Texts(plot.LegendHost));
+        var canvas = new RecordingCanvas();
+        plot.Canvas.Draw(canvas, new RectF(0, 0, 400, 300));
+        Assert.Contains("°C", canvas.Written);
+        plot.Toggle("Heat");
+        Assert.DoesNotContain(plot.Canvas.SceneFor(400, 300).Points, p => p.Axis == ChartYAxis.Secondary);
+    }
+
+    [Fact]
     public void Every_kind_of_mark_draws_on_a_canvas()
     {
         var flows = new[] { ("a", "b", 3.0), ("a", "c", 2.0) };

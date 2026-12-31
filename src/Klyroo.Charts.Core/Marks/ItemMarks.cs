@@ -270,7 +270,7 @@ public sealed record BoxMark<T> : ChartMark<T>
                 boxes.Add((group.Key, group.Select(v => v.Value).Order().ToArray()));
             }
         }
-        var label = (_across ? plan.Definition.X.Label : plan.Definition.Y.Label) ?? "";
+        var label = (_across ? plan.Definition.X.Label : plan.YAxis.Label) ?? "";
         return b =>
         {
             var (along, scale) = _across ? (b.Y, b.X) : (b.X, b.Y);

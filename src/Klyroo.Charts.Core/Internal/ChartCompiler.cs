@@ -9,9 +9,17 @@ internal sealed class PlanContext(ChartDefinition definition, ChartRenderOptions
     public CultureInfo Culture => culture;
     public ChartTexts Texts => options.Texts;
     public Domain X { get; } = new(definition.X, "x");
-    public Domain Y { get; } = new(definition.Y, "y");
+    public Domain Y => Axis == ChartYAxis.Secondary ? Right : Left;
+    public Domain Left { get; } = new(definition.Y, "y");
+    public Domain Right { get; } = new(definition.Y2, "second y");
     public ColorBook Colors { get; } = new(definition.Color, culture, options.HiddenSeries, options.Patterns);
     public List<string> References { get; } = [];
+
+    /// <summary>The vertical axis of the mark that plans: <see cref="Y"/> and <see cref="YAxis"/> are its own.</summary>
+    public ChartYAxis Axis { get; private set; }
+    public ChartAxis YAxis => Axis == ChartYAxis.Secondary ? definition.Y2 : definition.Y;
+
+    public void For(ChartMark mark) => Colors.Axis = Axis = mark.Axis;
 
     /// <summary>What the marks would rather focus: a column wins over a row, and a row over an item.</summary>
     public ChartFocus Focus { get; private set; } = ChartFocus.Nearest;
@@ -33,22 +41,27 @@ internal sealed class PlanContext(ChartDefinition definition, ChartRenderOptions
 }
 
 /// <summary>What the marks draw on once the scales have their pixels.</summary>
-internal sealed class SceneBuilder(PlanContext plan, ChartFrame frame)
+internal sealed class SceneBuilder(PlanContext plan, ChartFrame left, ChartFrame right)
 {
     private readonly List<ChartNode> _nodes = [];
 
-    public ChartFrame Frame => frame;
-    public PlacedScale X => frame.XScale;
-    public PlacedScale Y => frame.YScale;
+    private ChartYAxis _axis;
+
+    /// <summary>The place of the mark that draws, on the vertical axis it chose.</summary>
+    public ChartFrame Frame => _axis == ChartYAxis.Secondary ? right : left;
+    public PlacedScale X => Frame.XScale;
+    public PlacedScale Y => Frame.YScale;
     public CultureInfo Culture => plan.Culture;
     public ColorBook Colors => plan.Colors;
     public List<ChartPoint> Points { get; } = [];
+
+    public void For(ChartYAxis axis) => _axis = axis;
 
     public void Add(ChartNode node) => _nodes.Add(node);
 
     public int Point(ChartPoint point)
     {
-        Points.Add(point with { Index = Points.Count });
+        Points.Add(point with { Index = Points.Count, Axis = _axis });
         return Points.Count - 1;
     }
 
@@ -70,31 +83,36 @@ internal static class ChartCompiler
     {
         var culture = options.Culture ?? CultureInfo.CurrentCulture;
         var plan = new PlanContext(definition, options, culture);
-        var draws = definition.Marks.Select(mark => (Mark: mark, Draw: mark.Plan(plan))).ToList();
+        var draws = definition.Marks.Select(mark =>
+        {
+            plan.For(mark);
+            return (Mark: mark, Draw: mark.Plan(plan));
+        }).ToList();
         // A mark with no position (a pie, a treemap) asks nothing of the axes: they are then not drawn.
-        bool hasX = plan.X.Any, hasY = plan.Y.Any;
-        PlacedScale x = plan.X.Place(culture), y = plan.Y.Place(culture);
+        bool hasX = plan.X.Any, hasY = plan.Left.Any, hasRight = plan.Right.Any;
+        PlacedScale x = plan.X.Place(culture), y = plan.Left.Place(culture), y2 = plan.Right.Place(culture);
 
-        var (left, top, right, bottom, xTicks, yTicks, tilt) = Layout(definition, x, y, hasX, hasY, width, height);
-        var frame = new ChartFrame(left, top, right, bottom, x, y);
-        var builder = new SceneBuilder(plan, frame);
+        var (left, top, right, bottom, xTicks, yTicks, y2Ticks, tilt) = Layout(definition, x, y, y2, hasX, hasY, hasRight, width, height);
+        var builder = new SceneBuilder(plan, new(left, top, right, bottom, x, y), new(left, top, right, bottom, x, y2));
         var layers = new List<ChartLayer>();
 
-        Grid(builder, hasX, hasY, xTicks, yTicks);
+        Grid(builder, x, y, y2, hasX, hasY, hasRight, xTicks, yTicks, y2Ticks);
         layers.Add(new(ChartLayerKind.Grid, "grid", false, builder.Take()));
         foreach (var (mark, draw) in draws)
         {
+            builder.For(mark.Axis);
             draw(builder);
             // Only a fixed end, or a zero that bars and areas start from and the axis leaves out, can be out of the plot. Without one nothing is cut, so a dot on the edge stays whole.
-            layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, Cuts(definition.X, plan.X) || Cuts(definition.Y, plan.Y), builder.Take()));
+            layers.Add(new(ChartLayerKind.Mark, mark.Id ?? mark.KindName, Cuts(definition.X, plan.X) || (mark.Axis == ChartYAxis.Secondary ? Cuts(definition.Y2, plan.Right) : Cuts(definition.Y, plan.Left)), builder.Take()));
         }
-        Axes(builder, definition, plan.Tiles && x.Discrete && y.Discrete, hasX, hasY, xTicks, yTicks, tilt, width, height);
+        builder.For(ChartYAxis.Primary);
+        Axes(builder, definition, plan.Tiles && x.Discrete && y.Discrete, hasX, hasY, hasRight, xTicks, yTicks, y2Ticks, tilt, width, height);
         layers.Add(new(ChartLayerKind.Axis, "axes", false, builder.Take()));
 
         var focus = definition.Focus == ChartFocus.Auto ? plan.Focus : definition.Focus;
         var points = builder.Points;
         var groups = Focus.Groups(points, focus);
-        var legend = plan.Colors.Legend();
+        var legend = plan.Colors.Legend(options.Texts);
         var showLegend = definition.Legend ?? (legend.Count > 1 && !plan.Labeled);
         return new ChartScene
         {
@@ -119,34 +137,37 @@ internal static class ChartCompiler
 
     private static bool Cuts(ChartAxis axis, Domain domain) => !axis.Min.IsNone || !axis.Max.IsNone || (axis.Zero == false && domain.FromZero);
 
-    private static (double Left, double Top, double Right, double Bottom, IReadOnlyList<AxisTick> X, IReadOnlyList<AxisTick> Y, bool Tilt) Layout(
-        ChartDefinition definition, PlacedScale x, PlacedScale y, bool hasX, bool hasY, double width, double height)
+    private static (double Left, double Top, double Right, double Bottom, IReadOnlyList<AxisTick> X, IReadOnlyList<AxisTick> Y, IReadOnlyList<AxisTick> Y2, bool Tilt) Layout(
+        ChartDefinition definition, PlacedScale x, PlacedScale y, PlacedScale y2, bool hasX, bool hasLeft, bool hasRight, double width, double height)
     {
         var margin = definition.Margin;
-        bool showX = hasX && definition.X.Visible, showY = hasY && definition.Y.Visible;
-        double xTitle = hasX && definition.X.Label is not null ? TitleSpace : 0, yTitle = hasY && definition.Y.Label is not null ? TitleSpace : 0;
+        var hasY = hasLeft || hasRight;
+        bool showX = hasX && definition.X.Visible, showY = hasLeft && definition.Y.Visible, showRight = hasRight && definition.Y2.Visible;
+        double xTitle = hasX && definition.X.Label is not null ? TitleSpace : 0, yTitle = hasLeft && definition.Y.Label is not null ? TitleSpace : 0, y2Title = hasRight && definition.Y2.Label is not null ? TitleSpace : 0;
         var top = margin.Top ?? (hasX || hasY ? 10 : 4);
         var bottomSpace = margin.Bottom ?? (hasX || hasY ? (showX ? 22 : 6) + xTitle : 4);
 
         // The height decides the ticks of the y axis, whose labels decide the left side, which decides the ticks of the x axis.
-        IReadOnlyList<AxisTick> YTicks(double bottom)
+        IReadOnlyList<AxisTick> YTicks(PlacedScale scale, double bottom)
         {
-            y.Range(bottom, top);
-            if (y.Discrete)
+            scale.Range(bottom, top);
+            if (scale.Discrete)
             {
-                y.Range(top, bottom);
-                var all = y.Ticks(0);
+                scale.Range(top, bottom);
+                var all = scale.Ticks(0);
                 return Thin(all, 13);
             }
-            return y.Ticks(definition.Y.Ticks ?? Math.Clamp((int)((bottom - top) / 48), 2, 10));
+            return scale.Ticks(scale.Axis.Ticks ?? Math.Clamp((int)((bottom - top) / 48), 2, 10));
         }
 
         var bottom = Math.Max(top + 1, height - bottomSpace);
-        var yTicks = hasY ? YTicks(bottom) : [];
+        var yTicks = hasLeft ? YTicks(y, bottom) : [];
+        var y2Ticks = hasRight ? YTicks(y2, bottom) : [];
         var longest = Math.Min(width * 0.35, 180);
         double LeftOf(IReadOnlyList<AxisTick> ticks) => margin.Left ?? (hasX || hasY ? (showY && ticks.Count > 0 ? Math.Min(longest, ticks.Max(t => ChartText.Width(t.Label, LabelSize))) + 10 : 4) + yTitle + 2 : 4);
         var left = LeftOf(yTicks);
-        var right = Math.Max(left + 1, width - (margin.Right ?? (hasX || hasY ? 14 : 4)));
+        double RightOf(IReadOnlyList<AxisTick> ticks) => margin.Right ?? (hasRight ? Math.Max(14, (showRight && ticks.Count > 0 ? Math.Min(longest, ticks.Max(t => ChartText.Width(t.Label, LabelSize))) + 10 : 4) + y2Title + 2) : hasX || hasY ? 14 : 4);
+        var right = Math.Max(left + 1, width - RightOf(y2Ticks));
         x.Range(left, right);
 
         IReadOnlyList<AxisTick> xTicks = [];
@@ -164,8 +185,10 @@ internal static class ChartCompiler
                 if (margin.Bottom is null)
                 {
                     bottom = Math.Max(top + 1, height - drop - xTitle);
-                    yTicks = hasY ? YTicks(bottom) : [];
+                    yTicks = hasLeft ? YTicks(y, bottom) : [];
+                    y2Ticks = hasRight ? YTicks(y2, bottom) : [];
                     left = LeftOf(yTicks);
+                    right = Math.Max(left + 1, width - RightOf(y2Ticks));
                     // The first labels hang to the left of their tick: the plot moves over when they would leave the drawing.
                     if (margin.Left is null)
                     {
@@ -193,7 +216,8 @@ internal static class ChartCompiler
             if (!Fits(xTicks)) xTicks = Thin(xTicks, xTicks.Max(t => ChartText.Width(t.Label, LabelSize)) + 8);
         }
         yTicks = yTicks.Select(t => t with { Label = ChartText.Fit(t.Label, Math.Max(longest, left - 12 - yTitle), LabelSize) }).ToList();
-        return (left, top, right, bottom, xTicks, yTicks, tilt);
+        y2Ticks = y2Ticks.Select(t => t with { Label = ChartText.Fit(t.Label, Math.Max(longest, width - right - 12 - y2Title), LabelSize) }).ToList();
+        return (left, top, right, bottom, xTicks, yTicks, y2Ticks, tilt);
     }
 
     private static bool Fits(IReadOnlyList<AxisTick> ticks)
@@ -218,27 +242,33 @@ internal static class ChartCompiler
     /// <summary>The middle of a pixel, where a line one pixel wide covers that pixel alone.</summary>
     private static double Sharp(double at) => Math.Floor(at) + 0.5;
 
-    private static void Grid(SceneBuilder b, bool hasX, bool hasY, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks)
+    private static void Grid(SceneBuilder b, PlacedScale x, PlacedScale y, PlacedScale y2, bool hasX, bool hasY, bool hasRight, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks, IReadOnlyList<AxisTick> y2Ticks)
     {
         var f = b.Frame;
         // The grid helps to read values: the y axis has it, or the x axis when the y axis holds categories.
-        if (hasY && (b.Y.Axis.Grid ?? !b.Y.Discrete))
-        {
-            foreach (var t in yTicks) b.Add(new ChartLineNode(f.Left, Sharp(t.Position), f.Right, Sharp(t.Position)) { Style = t.Zero ? AxisStyle : GridStyle });
-        }
-        if (hasX && (b.X.Axis.Grid ?? (!b.X.Discrete && b.Y.Discrete)))
+        if (hasY && (y.Axis.Grid ?? !y.Discrete)) Across(yTicks);
+        // Two grids over one another are hard to read: the axis on the right has one when it is alone, or when it is asked for.
+        if (hasRight && (y2.Axis.Grid ?? (!hasY && !y2.Discrete))) Across(y2Ticks);
+        if (hasX && (x.Axis.Grid ?? (!x.Discrete && (hasY || !hasRight ? y : y2).Discrete)))
         {
             foreach (var t in xTicks) b.Add(new ChartLineNode(Sharp(t.Position), f.Top, Sharp(t.Position), f.Bottom) { Style = t.Zero ? AxisStyle : GridStyle });
         }
+
+        void Across(IReadOnlyList<AxisTick> ticks)
+        {
+            foreach (var t in ticks) b.Add(new ChartLineNode(f.Left, Sharp(t.Position), f.Right, Sharp(t.Position)) { Style = t.Zero ? AxisStyle : GridStyle });
+        }
     }
 
-    private static void Axes(SceneBuilder b, ChartDefinition definition, bool bare, bool hasX, bool hasY, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks, bool tilt, double width, double height)
+    private static void Axes(SceneBuilder b, ChartDefinition definition, bool bare, bool hasX, bool hasY, bool hasRight, IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks, IReadOnlyList<AxisTick> y2Ticks, bool tilt, double width, double height)
     {
         var f = b.Frame;
+        // Of two axes, one that a single series is read on has its texts in the color of that series.
+        ChartColor leftColor = (hasRight ? b.Colors.Only(ChartYAxis.Primary) : null) ?? ChartColor.Muted, rightColor = (hasY ? b.Colors.Only(ChartYAxis.Secondary) : null) ?? ChartColor.Muted;
         if (hasX && definition.X.Visible)
         {
             // Under values that go below zero, the line at zero is the one the bars stand on: the edge of the plot stays quiet.
-            var crosses = bare || yTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Bottom) > 1);
+            var crosses = bare || (hasY ? yTicks : y2Ticks).Any(t => t.Zero && Math.Abs(t.Position - f.Bottom) > 1);
             if (!crosses) b.Add(new ChartLineNode(f.Left, Sharp(f.Bottom), f.Right, Sharp(f.Bottom)) { Style = AxisStyle });
             foreach (var t in xTicks)
             {
@@ -255,9 +285,19 @@ internal static class ChartCompiler
         if (hasY && definition.Y.Visible)
         {
             if (b.Y.Discrete && !bare && !xTicks.Any(t => t.Zero && Math.Abs(t.Position - f.Left) > 1)) b.Add(new ChartLineNode(Sharp(f.Left), f.Top, Sharp(f.Left), f.Bottom) { Style = AxisStyle });
-            foreach (var t in yTicks) b.Add(new ChartTextNode(t.Label, f.Left - 8, t.Position) { Anchor = ChartAnchor.End });
+            foreach (var t in yTicks) b.Add(new ChartTextNode(t.Label, f.Left - 8, t.Position) { Anchor = ChartAnchor.End, Color = leftColor });
+        }
+        if (hasRight && definition.Y2.Visible)
+        {
+            foreach (var t in y2Ticks)
+            {
+                // The grid is that of the other axis: a short line says where each value of this one is.
+                if (hasY && definition.Y2.Grid != true) b.Add(new ChartLineNode(f.Right, Sharp(t.Position), f.Right + 4, Sharp(t.Position)) { Style = AxisStyle });
+                b.Add(new ChartTextNode(t.Label, f.Right + 8, t.Position) { Anchor = ChartAnchor.Start, Color = rightColor });
+            }
         }
         if (hasX && definition.X.Label is { } xLabel) b.Add(new ChartTextNode(xLabel, (f.Left + f.Right) / 2, height - 9) { Size = 12 });
-        if (hasY && definition.Y.Label is { } yLabel) b.Add(new ChartTextNode(yLabel, 10, (f.Top + f.Bottom) / 2) { Size = 12, Rotation = -90 });
+        if (hasY && definition.Y.Label is { } yLabel) b.Add(new ChartTextNode(yLabel, 10, (f.Top + f.Bottom) / 2) { Size = 12, Rotation = -90, Color = leftColor });
+        if (hasRight && definition.Y2.Label is { } y2Label) b.Add(new ChartTextNode(y2Label, width - 10, (f.Top + f.Bottom) / 2) { Size = 12, Rotation = 90, Color = rightColor });
     }
 }

@@ -275,6 +275,27 @@ var chart = new ChartDefinition
 
 `Min`, `Max`, `Zero`, `Nice`, `Reverse`, `Ticks`, `Grid` and `Domain` cover the rest. A log scale has no place for zero: use `Symlog` when the data has some.
 
+### Show two units over the same axis
+
+Rain in millimeters and a temperature in degrees do not fit one scale. `Axis = ChartYAxis.Secondary` reads a mark on a second axis, on the right, which `Y2` describes:
+
+```csharp
+var chart = new ChartDefinition
+{
+    Marks =
+    [
+        Mark.BarY(climate, c => c.Month, c => c.Rain) with { Label = "Rain" },
+        Mark.LineY(climate, c => c.Month, c => c.Celsius) with { Label = "Temperature", Axis = ChartYAxis.Secondary },
+    ],
+    Y = new() { Label = "Rain (mm)" },
+    Y2 = new() { Label = "Temperature (°C)" },
+};
+```
+
+The legend, the description and the table say which series is on the right axis. An axis that a single series is read on has its texts in the color of that series. A `Mark.RuleY` takes `Axis` too, for a target in the second unit.
+
+Two scales side by side suggest a relation that depends on how each one is stretched. For two measures in the same unit keep one axis, and for more than two draw [a panel for each](concepts.md#scales).
+
 ### Format values
 
 `Format` is a .NET format string, in the culture of the page. `Formatter` is a function, for units:

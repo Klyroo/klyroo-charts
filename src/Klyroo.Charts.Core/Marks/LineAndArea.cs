@@ -54,7 +54,7 @@ public sealed record LineMark<T> : ChartMark<T>
             plan.Y.Add(y);
             rows.Add((x, y, look, row));
         }
-        var label = plan.Definition.Y.Label ?? "";
+        var label = plan.YAxis.Label ?? "";
         return b =>
         {
             foreach (var series in rows.GroupBy(r => r.Look))
@@ -186,7 +186,7 @@ public sealed record AreaMark<T> : ChartMark<T>
             if (stacked || From is not null) plan.Y.Add(r.Low);
         }
 
-        var label = plan.Definition.Y.Label ?? "";
+        var label = plan.YAxis.Label ?? "";
         return b =>
         {
             foreach (var series in rows.GroupBy(r => r.Look).OrderBy(g => g.Key.Slot))

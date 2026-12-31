@@ -140,6 +140,8 @@ public sealed record ChartPoint
     public string Value { get; init; } = "";
     /// <summary>The value as a number, or null when it is not one.</summary>
     public double? Number { get; init; }
+    /// <summary>The vertical axis the value is read on.</summary>
+    public ChartYAxis Axis { get; internal init; }
     /// <summary>What else the tooltip says about the value.</summary>
     public IReadOnlyList<ChartField> Fields { get; init; } = [];
     /// <summary>The color of the value.</summary>
@@ -186,6 +188,14 @@ public readonly record struct ChartTooltipRow(string Label, string Value, ChartC
 /// <param name="Hidden">Whether the series is left out of the drawing.</param>
 public sealed record ChartLegendItem(string Name, ChartColor Color, int Slot, ChartLegendShape Shape, bool Hidden)
 {
+    private readonly string? _text;
+
+    /// <summary>What the legend writes: the name of the series, and the axis it is read on when that is the one on the right.</summary>
+    public string Text { get => _text ?? Name; init => _text = value; }
+
+    /// <summary>The vertical axis the series is read on.</summary>
+    public ChartYAxis Axis { get; init; }
+
     /// <summary>The dashes and gaps the line of the series sets itself, or null when it sets none. An empty list is a solid line.</summary>
     public IReadOnlyList<float>? Dash { get; init; }
 

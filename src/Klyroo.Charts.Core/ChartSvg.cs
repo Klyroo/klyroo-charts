@@ -213,7 +213,7 @@ public static class ChartSvg
         double at = double.MaxValue;
         foreach (var item in scene.Legend.Where(l => !l.Hidden))
         {
-            var width = ChartText.Width(item.Name, 12) + 44;
+            var width = ChartText.Width(item.Text, 12) + 44;
             if (at + width > scene.Width || rows.Count == 0)
             {
                 rows.Add([]);
@@ -233,7 +233,7 @@ public static class ChartSvg
             foreach (var (item, x) in row)
             {
                 foreach (var node in Swatch(item, x, y)) Node(svg, node, theme, fill);
-                Node(svg, new ChartTextNode(item.Name, x + 28, y) { Anchor = ChartAnchor.Start, Size = 12, Color = ChartColor.Text }, theme, fill);
+                Node(svg, new ChartTextNode(item.Text, x + 28, y) { Anchor = ChartAnchor.Start, Size = 12, Color = ChartColor.Text }, theme, fill);
             }
             y += 20;
         }

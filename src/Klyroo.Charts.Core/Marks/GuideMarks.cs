@@ -23,7 +23,7 @@ public sealed record RuleMark : ChartMark
         axis.AddReference(_from);
         axis.AddReference(_to);
         var color = Color ?? ChartColor.Neutral;
-        var definition = _vertical ? plan.Definition.X : plan.Definition.Y;
+        var definition = _vertical ? plan.Definition.X : plan.YAxis;
         if (Label is { } name)
         {
             string from = definition.Text(_from, plan.Culture), to = definition.Text(_to, plan.Culture);

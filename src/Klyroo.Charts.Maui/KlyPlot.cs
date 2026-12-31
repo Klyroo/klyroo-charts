@@ -106,12 +106,12 @@ public class KlyPlot : VerticalStackLayout
         foreach (var item in scene.Legend)
         {
             // Hidden: a line through the name as well as the lighter color.
-            var name = Text(item.Name, KlyMauiTheme.Text);
+            var name = Text(item.Text, KlyMauiTheme.Text);
             name.TextDecorations = item.Hidden ? TextDecorations.Strikethrough : TextDecorations.None;
             var entry = new HorizontalStackLayout { Spacing = 6, Padding = new Thickness(8, 0), MinimumHeightRequest = LegendToggle ? 40 : 24, Opacity = item.Hidden ? 0.6 : 1, Children = { new PlotSwatch(item), name } };
             if (LegendToggle)
             {
-                SemanticProperties.SetDescription(entry, item.Name);
+                SemanticProperties.SetDescription(entry, item.Text);
                 SemanticProperties.SetHint(entry, item.Hidden ? texts.ShowSeries : texts.HideSeries);
                 var tap = new TapGestureRecognizer();
                 tap.Tapped += (_, _) => Toggle(item.Name);
