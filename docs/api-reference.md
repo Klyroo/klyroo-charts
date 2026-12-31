@@ -4,7 +4,7 @@
 
 ## Klyroo.Charts.Core
 
-Static classes and extensions (3) · Classes (2) · Records (44) · Structs (6) · Enums (11)
+Static classes and extensions (3) · Classes (2) · Records (49) · Structs (6) · Enums (13)
 
 ### Static classes and extensions
 
@@ -76,7 +76,7 @@ Creates the marks of a `ChartDefinition`. Each takes its own rows and typed lamb
 
 `Klyroo.Charts` · class
 
-The place of a chart in its scene: the sides of the plot, and where each value goes. A `Mark.Custom` mark draws with it.
+The place of a chart in its scene: the sides of the plot, and where each value goes. A `Mark.Custom` mark draws with it, and its y is that of the axis the mark chose.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
@@ -205,6 +205,19 @@ An interval and the rows in it, made by `ChartTransform.Bin`.
 | `Rows` (init) | `IReadOnlyList<T>` | The rows whose value is in it. |
 | `To` (init) | `double` | The end of the interval, which only the last one includes. |
 
+#### `ChartBrush`
+
+`Klyroo.Charts` · record
+
+What a reader selected by drawing a rectangle over a chart, in values of the data. An axis the chart does not brush has no range.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Facet` (init) | `ChartValue` | The panel the selection is in, for a chart cut with `ChartMark.FacetBy`. No value is every panel. |
+| `X` (init) | `ChartRange?` | The selected part of the x axis. |
+| `Y` (init) | `ChartRange?` | The selected part of the y axis. |
+| `Y2` (init) | `ChartRange?` | The same part, read on the second y axis. |
+
 #### `ChartColorLegend`
 
 `Klyroo.Charts` · record
@@ -249,17 +262,37 @@ A chart, described once and drawn anywhere: marks in paint order over two axes a
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Brush` (init) | `ChartAxes` | The directions the reader can select in by drawing over the chart (`ChartAxes.None` by default). The renderer says what was selected. |
 | `Color` (init) | `ChartColorScale` | The colors. |
+| `Facet` (init) | `ChartFacet` | How the panels are laid out when a mark has a `ChartMark.FacetBy`. |
 | `Focus` (init) | `ChartFocus` | What the pointer and the arrow keys move between. |
 | `Legend` (init) | `bool?` | Whether to show the legend. By default it shows for several series and for a scale of numbers. |
 | `Margin` (init) | `ChartMargin` | The space around the plot, when the measured one does not fit. |
 | `Marks` (init) | `IReadOnlyList<ChartMark>` | What to draw, in paint order: the last mark is on top. |
 | `X` (init) | `ChartAxis` | The horizontal axis. |
 | `Y` (init) | `ChartAxis` | The vertical axis. |
+| `Y2` (init) | `ChartAxis` | A second vertical axis, on the right, for the marks whose `ChartMark.Axis` is `ChartYAxis.Secondary`: two measures in two units over the same x. It is only drawn when a mark uses it, and has no grid by default. |
+| `Zoom` (init) | `ChartAxes` | The directions the reader can zoom and move in (`ChartAxes.None` by default), with the wheel, two fingers, the keyboard or the buttons under the chart. A direction without an axis, or with one the panels do not share, stays as it is. |
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `Render(double width, double height, ChartRenderOptions? options = null)` | `ChartScene` | Lays the chart out for a size: the scene holds shapes and texts at their place, with no reference to a renderer. |
+
+#### `ChartFacet`
+
+`Klyroo.Charts` · record
+
+How a chart is cut in panels, one per value of a field: small multiples. A mark says which field with `ChartMark.FacetBy`, and a mark that says none, such as a target, is drawn in every panel.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Columns` (init) | `int?` | How many panels there are side by side. By default, as many as give each panel a good shape for the size of the chart. |
+| `Domain` (init) | `IReadOnlyList<ChartValue>?` | The panels in order. One with no data keeps its place, and one that is not listed is left out. Without it: texts in the order of the data, numbers and dates in ascending order. |
+| `Format` (init) | `string?` | A .NET format string for the titles of the panels. |
+| `Formatter` (init) | `Func<ChartValue, CultureInfo, string>?` | Writes the titles in place of `ChartFacet.Format`. It receives the culture of the chart. |
+| `Label` (init) | `string?` | What the panels stand for, in the data table. |
+| `SharedX` (init) | `bool` | Whether every panel has the same x axis (`true` by default), so that a position means the same in all of them. Turn it off to fit each panel to its own values. |
+| `SharedY` (init) | `bool` | Whether every panel has the same y axes (`true` by default), so that a height means the same in all of them. Turn it off to fit each panel to its own values. |
 
 #### `ChartFocusGroup`
 
@@ -273,6 +306,7 @@ The values that share a tooltip: a column, a row or one item.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Panel` | `int` | The position in `ChartScene.Panels` of the panel the values are in. |
 | `Points` (init) | `IReadOnlyList<ChartPoint>` | The values. |
 | `Rows` (init) | `IReadOnlyList<ChartTooltipRow>` | The lines of the tooltip, one per value, or the fields of a single item. The color is that of the value. |
 | `Text` | `string` | The tooltip as one sentence, for a screen reader. |
@@ -328,6 +362,7 @@ Shapes drawn together.
 | `Kind` (init) | `ChartLayerKind` | What the layer holds. |
 | `Name` (init) | `string` | A name for tests and styles: the id of the mark, or its kind. |
 | `Nodes` (init) | `IReadOnlyList<ChartNode>` | The shapes in paint order. |
+| `Panel` (init) | `int` | The position in `ChartScene.Panels` of the panel whose edges cut the shapes. |
 
 #### `ChartLegendItem`
 
@@ -341,6 +376,7 @@ A series in the legend.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Axis` (init) | `ChartYAxis` | The vertical axis the series is read on. |
 | `Color` (init) | `ChartColor` | Its color. |
 | `Dash` (init) | `IReadOnlyList<float>?` | The dashes and gaps the line of the series sets itself, or null when it sets none. An empty list is a solid line. |
 | `Hidden` (init) | `bool` | Whether the series is left out of the drawing. |
@@ -348,6 +384,7 @@ A series in the legend.
 | `Patterns` (init) | `bool` | Whether the series also differ by a texture and a dash, which come from `ChartLegendItem.Slot`: see `ChartColorScale.Patterns`. |
 | `Shape` (init) | `ChartLegendShape` | What to show beside the name. |
 | `Slot` (init) | `int` | Its position among the series, which sets its symbol, and its dash or its texture when the chart has patterns. |
+| `Text` (init) | `string` | What the legend writes: the name of the series, and the axis it is read on when that is the one on the right. |
 
 #### `ChartLineNode`
 
@@ -387,6 +424,7 @@ One layer of a chart: rows, and how each becomes a shape. Create marks with `Mar
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Axis` (init) | `ChartYAxis` | The vertical axis the mark is read on: `ChartDefinition.Y` by default, or `ChartDefinition.Y2` on the right for a measure in another unit. A mark with no axis, such as a pie, does not use it. |
 | `Color` (init) | `ChartColor?` | The color of the mark. Defaults to the palette of the chart, in the order of the series. |
 | `Focusable` (init) | `bool` | Whether the pointer and the keyboard reach the values of the mark, and the data table lists them. |
 | `Id` (init) | `string?` | The name of the layer in the drawing, for styles and tests. |
@@ -402,6 +440,7 @@ A mark over rows of `T`.
 | :--- | :--- | :--- |
 | `ColorBy` (init) | `Func<T, ChartValue>?` | What splits the rows in series, each with its color. Cells, rectangles and dots also take a number, which picks a color along a scale. |
 | `Detail` (init) | `Func<T, string?>?` | A text the tooltip adds to a value, such as the name of the item a dot stands for. |
+| `FacetBy` (init) | `Func<T, ChartValue>?` | Cuts the chart in panels, one per value, each with the rows that have it: small multiples. `ChartDefinition.Facet` lays them out. A row with no value is left out. |
 | `Rows` | `IReadOnlyList<T>` | The rows. |
 
 #### `ChartNode`
@@ -413,6 +452,25 @@ One thing to draw, at its place in the scene.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Point` (init) | `int` | The position in `ChartScene.Points` of the value this shape stands for, or -1. |
+
+#### `ChartPanel`
+
+`Klyroo.Charts` · record
+
+A plot of the scene: the whole of it, or the part of one value when the chart is cut with `ChartMark.FacetBy`.
+
+| Constructor | Description |
+| :--- | :--- |
+| `ChartPanel(string Title, ChartValue Value, double Left, double Top, double Right, double Bottom)` | A plot of the scene: the whole of it, or the part of one value when the chart is cut with `ChartMark.FacetBy`. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Bottom` (init) | `double` | The bottom side of the plot. |
+| `Left` (init) | `double` | The left side of the plot. |
+| `Right` (init) | `double` | The right side of the plot. |
+| `Title` (init) | `string` | The title over the panel, empty for a chart that is not cut. |
+| `Top` (init) | `double` | The top side of the plot. |
+| `Value` (init) | `ChartValue` | The value the panel stands for, or no value. |
 
 #### `ChartPathNode`
 
@@ -436,6 +494,7 @@ One value of the data the reader can reach with the pointer or the keyboard.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Axis` | `ChartYAxis` | The vertical axis the value is read on. |
 | `Color` (init) | `ChartColor` | The color of the value. |
 | `Datum` (init) | `object?` | The row the value comes from. |
 | `Fields` (init) | `IReadOnlyList<ChartField>` | What else the tooltip says about the value. |
@@ -443,11 +502,32 @@ One value of the data the reader can reach with the pointer or the keyboard.
 | `Label` (init) | `string` | What the value measures: the label of its axis, or an empty text. |
 | `Marker` (init) | `bool` | Whether to put a dot on the value while it has the focus. |
 | `Number` (init) | `double?` | The value as a number, or null when it is not one. |
+| `Panel` | `int` | The position in `ChartScene.Panels` of the panel the value is in. |
 | `Series` (init) | `string?` | The series, or null when the chart does not name one. |
 | `Title` (init) | `string` | What names the value: its position on the index axis, or its own name. |
 | `Value` (init) | `string` | The value as text. |
 | `X` (init) | `double` | The x of the value. |
 | `Y` (init) | `double` | The y of the value. |
+
+#### `ChartRange`
+
+`Klyroo.Charts` · record
+
+A part of an axis, in values of the data.
+
+| Constructor | Description |
+| :--- | :--- |
+| `ChartRange(ChartValue From, ChartValue To)` | A part of an axis, in values of the data. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `From` (init) | `ChartValue` | The first value. On a scale of categories, the first category. |
+| `To` (init) | `ChartValue` | The last value. On a scale of categories, the last category, which is in the range too. |
+| `Values` (init) | `IReadOnlyList<ChartValue>` | On a scale of categories, those in the range, in the order of the axis. The chart fills it: a range you write needs only its two ends. |
+
+| Method | Returns | Description |
+| :--- | :--- | :--- |
+| `Contains(ChartValue value)` | `bool` | Whether a value is in the range, ends included. On a scale of categories it is known for a range that comes from a chart. |
 
 #### `ChartRectNode`
 
@@ -492,10 +572,12 @@ What changes between two drawings of one definition, apart from the size.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Brush` (init) | `ChartBrush?` | A selection to show over the chart, or null. |
 | `Culture` (init) | `CultureInfo?` | The culture of every number and date. Null is the current culture. |
 | `HiddenSeries` (init) | `IReadOnlyCollection<string>` | The names of the series to leave out, as an interactive legend does. The other series keep their color. |
 | `Patterns` (init) | `bool` | Gives every series a texture, a dash and a symbol as well as a color, whatever `ChartColorScale.Patterns` says. |
 | `Texts` (init) | `ChartTexts` | The words the chart writes by itself. |
+| `Viewport` (init) | `ChartViewport?` | The part of the chart to show, or null for all of it. It works without `ChartDefinition.Zoom`, which is about what the reader can do. |
 
 #### `ChartScene`
 
@@ -505,6 +587,8 @@ A chart laid out for a size: what to draw, in order, and what the reader can rea
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Brush` (init) | `ChartBrush?` | The selection that shows, or null. |
+| `Brushable` (init) | `ChartAxes` | The directions of `ChartDefinition.Brush` that have an axis. |
 | `ColorLegend` (init) | `ChartColorLegend?` | The scale of numbers the colors follow, or null. |
 | `Description` (init) | `string` | A sentence that says what the chart shows, for a reader who does not see it. |
 | `Focus` (init) | `ChartFocus` | How `ChartScene.Groups` are made: by column, by row, by item or not at all. |
@@ -513,18 +597,27 @@ A chart laid out for a size: what to draw, in order, and what the reader can rea
 | `IsEmpty` (init) | `bool` | Whether there is nothing to draw: no row, or no row with a value. |
 | `Layers` (init) | `IReadOnlyList<ChartLayer>` | The layers in paint order. |
 | `Legend` (init) | `IReadOnlyList<ChartLegendItem>` | The series, empty when the chart shows no legend. |
+| `Panels` (init) | `IReadOnlyList<ChartPanel>` | The plots, in reading order: one, or one per value of `ChartMark.FacetBy`. `ChartScene.PlotLeft` and the other sides are around all of them. |
 | `PlotBottom` (init) | `double` | The bottom side of the plot. |
 | `PlotLeft` (init) | `double` | The left side of the plot. |
 | `PlotRight` (init) | `double` | The right side of the plot. |
 | `PlotTop` (init) | `double` | The top side of the plot. |
 | `Points` (init) | `IReadOnlyList<ChartPoint>` | The values the reader can reach. |
 | `Table` (init) | `ChartTable` | The data as a table. |
+| `Viewport` (init) | `ChartViewport?` | The part of the chart that shows, or null for all of it. Its ranges are those the scales could take: whole categories, and no further than the axis goes. |
 | `Width` (init) | `double` | The width in pixels. |
+| `Zoomable` (init) | `ChartAxes` | The directions of `ChartDefinition.Zoom` that have an axis every panel shares. |
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `GroupAt(double x, double y, double reach = 40)` | `int` | The tooltip for a position, or -1: the item under it, else the nearest column, row or item within reach. |
+| `InvertX(double x, int panel = 0)` | `ChartValue` | The value of the x axis at a position: a number, a date, or the category whose band it is in. No value outside the plot, or in a chart without an x axis. |
+| `InvertY(double y, ChartYAxis axis = Primary, int panel = 0)` | `ChartValue` | The value of a y axis at a position. |
+| `Pan(double x, double y = 0)` | `ChartViewport?` | What shows after a move, in the directions of `ChartScene.Zoomable`. It stops at the ends of the axes. |
+| `PanelAt(double x, double y)` | `int` | The panel at a position, or the closest one. |
 | `PointAt(int group, double x, double y)` | `ChartPoint` | The value of a group nearest to a position: the bar or the slice under it, else the closest value. |
+| `Select(double x1, double y1, double x2, double y2)` | `ChartBrush?` | The selection between two positions, in the directions of `ChartScene.Brushable`: give it to `ChartRenderOptions.Brush`. It stays in the panel of the first one. |
+| `Zoom(double factor, double? x = null, double? y = null)` | `ChartViewport?` | What shows after a zoom, in the directions of `ChartScene.Zoomable`: give it to `ChartRenderOptions.Viewport`. |
 
 #### `ChartSelection`
 
@@ -603,7 +696,8 @@ The data of a chart as a table, which every renderer offers beside the drawing.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Headers` (init) | `IReadOnlyList<string>` | The header of each column. |
-| `Rows` (init) | `IReadOnlyList<IReadOnlyList<string>>` | The cells of each row. The first one names the row. |
+| `RowHeaders` (init) | `int` | How many cells at the start of a row name it: one, or two when the first is a panel. |
+| `Rows` (init) | `IReadOnlyList<IReadOnlyList<string>>` | The cells of each row. The first ones name the row: see `ChartTable.RowHeaders`. |
 | `Values` (init) | `IReadOnlyList<IReadOnlyList<ChartValue>>` | The cells of `ChartTable.Rows` before they are written: a number, a date, or the text itself when the cell has no single value (a range, a share). Use it to export or to sort the data, where `ChartTable.Rows` holds rounded texts in the culture of the chart. |
 
 #### `ChartTextNode`
@@ -639,23 +733,55 @@ The words a chart writes by itself, in English by default. `KlyPlot` of Klyroo.C
 | `Area` (init) | `string` | The kind of a chart whose main mark is an area. |
 | `Bar` (init) | `string` | The kind of a chart whose main mark is a vertical bar. |
 | `BarHorizontal` (init) | `string` | The kind of a chart whose main mark is a horizontal bar. |
+| `BrushHint` (init) | `string` | The keys that select a range, for a screen reader. |
 | `Category` (init) | `string` | The header of the first column of the data table when the axis has no label. |
 | `Donut` (init) | `string` | The kind of a pie or donut chart. |
 | `HideSeries` (init) | `string` | What a tap on a series of the legend does while the series is shown, for a screen reader. |
 | `Legend` (init) | `string` | The name of the legend for a screen reader. |
 | `Line` (init) | `string` | The kind of a chart whose main mark is a line. |
+| `MoveDown` (init) | `string` | The button that moves a zoomed chart down. |
+| `MoveLeft` (init) | `string` | The button that moves a zoomed chart to the left. |
+| `MoveRight` (init) | `string` | The button that moves a zoomed chart to the right. |
+| `MoveUp` (init) | `string` | The button that moves a zoomed chart up. |
 | `NoData` (init) | `string` | What a chart without data shows. |
+| `Panel` (init) | `string` | The header of the column of the panels in the data table when `ChartFacet.Label` is not set. |
+| `PanelHint` (init) | `string` | How the arrow keys move between panels, for a screen reader. |
+| `PanelHintRows` (init) | `string` | The same in a chart read from top to bottom, such as one of horizontal bars. |
+| `Panels` (init) | `string` | The panels of a chart cut with `ChartMark.FacetBy`, in the description. {0} how many, {1} their titles. |
 | `Range` (init) | `string` | One series. {0} name, {1} lowest value, {2} highest value. |
+| `RangeOf` (init) | `string` | A range of an axis. {0} its first value, {1} its last value. |
 | `ReferenceBand` (init) | `string` | One band. {0} its label, {1} one end, {2} the other. |
 | `ReferenceLine` (init) | `string` | One line. {0} its label, {1} its value. |
 | `References` (init) | `string` | The rules of the chart. {0} the rules, each in `ChartTexts.ReferenceLine` or `ChartTexts.ReferenceBand`. |
+| `ResetZoom` (init) | `string` | The button that shows the whole chart again. |
 | `Scatter` (init) | `string` | The kind of a chart whose main mark is a dot. |
+| `SecondaryAxis` (init) | `string` | The series read on the right axis, in the description. {0} their names. |
+| `SecondarySeries` (init) | `string` | A series read on the right axis, in the legend and in the data table. {0} its name. |
+| `Selected` (init) | `string` | What a selection holds. {0} the ranges, each in `ChartTexts.RangeOf`. |
+| `SelectionCleared` (init) | `string` | What a screen reader hears when the selection is cleared. |
+| `Showing` (init) | `string` | What a zoom leaves on screen. {0} the ranges, each in `ChartTexts.RangeOf`. |
+| `ShowingAll` (init) | `string` | What a screen reader hears when the zoom is reset. |
 | `ShowSeries` (init) | `string` | What a tap on a series of the legend does while the series is hidden, for a screen reader. |
 | `Slice` (init) | `string` | One slice. {0} name, {1} value, {2} share. |
 | `Summary` (init) | `string` | The description. {0} kind, {1} number of points, {2} first, {3} last, {4} the series, each in `ChartTexts.Range`. |
 | `SummaryDonut` (init) | `string` | The description of a pie. {0} kind, {1} the slices, each in `ChartTexts.Slice`. |
 | `Table` (init) | `string` | The button that opens the data table. |
 | `Value` (init) | `string` | The name of the values when neither the axis nor a series names them. |
+| `ZoomHint` (init) | `string` | The keys that zoom, for a screen reader. |
+| `ZoomIn` (init) | `string` | The button that zooms in. |
+| `ZoomOut` (init) | `string` | The button that zooms out. |
+
+#### `ChartViewport`
+
+`Klyroo.Charts` · record
+
+The part of a chart that shows. An axis without a range shows all its values.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `X` (init) | `ChartRange?` | The part of the x axis. |
+| `Y` (init) | `ChartRange?` | The part of the y axis. |
+| `Y2` (init) | `ChartRange?` | The part of the second y axis. |
 
 #### `ChartWaterfallStep`
 
@@ -960,6 +1086,19 @@ How the series of a bar or area mark share a position.
 | `Group` | Side by side. For bars. |
 | `Overlap` | Each from zero, over one another. |
 
+#### `ChartAxes`
+
+`Klyroo.Charts` · enum
+
+The directions a reader can zoom or select in: see `ChartDefinition.Zoom` and `ChartDefinition.Brush`.
+
+| Value | Description |
+| :--- | :--- |
+| `None` | None. |
+| `X` | From left to right. |
+| `Y` | From top to bottom. |
+| `XY` | Both. |
+
 #### `ChartCurve`
 
 `Klyroo.Charts` · enum
@@ -999,6 +1138,7 @@ What a layer of a scene holds.
 | `Grid` | The grid, under everything else. |
 | `Mark` | The shapes of one mark. |
 | `Axis` | The lines, labels and titles of the axes. |
+| `Brush` | The rectangle of a selection: see `ChartRenderOptions.Brush`. |
 
 #### `ChartLegendShape`
 
@@ -1069,6 +1209,17 @@ What a step of a waterfall does.
 | `Decrease` | Takes from the running total. |
 | `Total` | The final total. |
 
+#### `ChartYAxis`
+
+`Klyroo.Charts` · enum
+
+The vertical axis a mark is read on: see `ChartMark.Axis`.
+
+| Value | Description |
+| :--- | :--- |
+| `Primary` | The axis on the left, `ChartDefinition.Y`. |
+| `Secondary` | The axis on the right, `ChartDefinition.Y2`. |
+
 #### `KlyChartTable`
 
 `Klyroo.Charts` · enum
@@ -1135,6 +1286,8 @@ Draws a `ChartDefinition` as SVG, in every render mode: marks, axes, legend, too
 | `Animate` | `bool` | Draws the marks in when the chart appears (`false` by default). A reader who asks their system for less motion sees the chart at once. |
 | `AriaDescription` | `string?` | A longer description for a screen reader, in place of the generated one. |
 | `AriaLabel` | `string?` | The accessible name of the chart, and the caption of its table. Without it, the generated description is the name. |
+| `Brush` | `ChartBrush?` | What is selected, or null. Bind it (`@bind-Brush`) to use what the reader selects with `ChartDefinition.Brush`. |
+| `BrushChanged` | `EventCallback<ChartBrush?>` | Raised when the reader selects a part of the chart, or clears it (null). |
 | `Culture` | `CultureInfo?` | The culture of the numbers and the dates. Defaults to the one of the locale in effect. |
 | `Definition` | `ChartDefinition` | The chart. Keep it in a field and replace it when the data changes: the same instance is not laid out again when the page renders for another reason. |
 | `Empty` | `RenderFragment?` | What to show in place of a chart without data. Defaults to a short text in the locale of the page. |
@@ -1144,7 +1297,10 @@ Draws a `ChartDefinition` as SVG, in every render mode: marks, axes, legend, too
 | `Responsive` | `bool` | Lays the chart out again for the width it is given, so that texts and lines keep their size (`true` by default). It needs an interactive render mode. |
 | `Table` | `KlyChartTable` | Where the table with the data goes. It is always rendered; by default only a screen reader finds it. |
 | `Ui` | `KlyPlotUi?` | Per-instance classes of the slots, see `KlyPlotUi`. |
+| `Viewport` | `ChartViewport?` | The part of the chart to show, or null for all of it. Bind it (`@bind-Viewport`) to follow what the reader does with `ChartDefinition.Zoom`, or set it alone to choose where the chart opens. |
+| `ViewportChanged` | `EventCallback<ChartViewport?>` | Raised when the reader zooms, moves or resets the chart. During a gesture, it follows the drawing. |
 | `Width` | `int` | The width the server draws for, in pixels, before the browser reports the real one. Without scripts the drawing keeps it, and shrinks in a narrower place. |
+| `ZoomControls` | `bool` | Shows the buttons that zoom, move and reset, for a chart with `ChartDefinition.Zoom` (`true` by default). Without them, a reader who cannot drag, pinch or type has no way to zoom: leave them out only when the page has its own. |
 
 Also accepts the parameters of `KlyComponentBase`.
 
@@ -1172,6 +1328,7 @@ Options of Klyroo.Charts, set with `services.AddKlyrooCharts(options => ...)`. I
 | :--- | :--- | :--- |
 | `Patterns` (get, set) | `bool` | Gives the series of every chart a texture, a dash and a symbol as well as a color, for an app that has to be read without its colors. One chart asks for them with `ChartColorScale.Patterns`. |
 | `Plot` | `ComponentTheme` | The classes of each slot of `KlyPlot`. Change one with `options.Plot.Slot("legend", "mt-6")`. |
+| `Texts` (get, set) | `Func<string, ChartTexts, ChartTexts>?` | Changes the words of every chart. It receives the code of the locale in effect (`"fr"`) and the words in that language, and returns the ones to use, usually `(code, texts) => texts with { ... }`. |
 
 ### Records
 
@@ -1260,6 +1417,9 @@ Per-instance classes of the slots of `KlyPlot`, merged after the theme and the a
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Caption` (init) | `string?` | Classes merged into the `caption` slot. |
+| `Control` (init) | `string?` | Classes merged into the `control` slot. |
+| `ControlIcon` (init) | `string?` | Classes merged into the `controlIcon` slot. |
+| `Controls` (init) | `string?` | Classes merged into the `controls` slot. |
 | `Crosshair` (init) | `string?` | Classes merged into the `crosshair` slot. |
 | `Details` (init) | `string?` | Classes merged into the `details` slot. |
 | `Empty` (init) | `string?` | Classes merged into the `empty` slot. |
@@ -1275,6 +1435,7 @@ Per-instance classes of the slots of `KlyPlot`, merged after the theme and the a
 | `Scale` (init) | `string?` | Classes merged into the `scale` slot. |
 | `ScaleLabel` (init) | `string?` | Classes merged into the `scaleLabel` slot. |
 | `ScaleSteps` (init) | `string?` | Classes merged into the `scaleSteps` slot. |
+| `Selection` (init) | `string?` | Classes merged into the `selection` slot. |
 | `Summary` (init) | `string?` | Classes merged into the `summary` slot. |
 | `Svg` (init) | `string?` | Classes merged into the `svg` slot. |
 | `Table` (init) | `string?` | Classes merged into the `table` slot. |

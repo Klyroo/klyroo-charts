@@ -279,7 +279,7 @@ var chart = new ChartDefinition
 
 Rain in millimeters and a temperature in degrees do not fit one scale. `Axis = ChartYAxis.Secondary` reads a mark on a second axis, on the right, which `Y2` describes:
 
-```csharp
+```csharp plot="PlotSecondAxis"
 var chart = new ChartDefinition
 {
     Marks =
@@ -300,7 +300,7 @@ Two scales side by side suggest a relation that depends on how each one is stret
 
 Seven lines in one plot cross each other. Seven small plots, side by side, compare at a glance. `FacetBy` of a mark cuts the chart in one panel per value of a field:
 
-```csharp
+```csharp plot="PlotFacets"
 var chart = new ChartDefinition
 {
     Marks =
@@ -376,7 +376,7 @@ In a chart with several series, the keyboard picks a whole column: `Point` is th
 
 `Zoom` of a chart says in which directions it zooms: `X`, `Y` or `XY`.
 
-```csharp
+```csharp plot="PlotZoom"
 var chart = new ChartDefinition
 {
     Marks = [Mark.LineY(readings, r => r.Time, r => r.Value)],
@@ -418,7 +418,7 @@ A `ChartRange` has two ends, dates, numbers or categories, and an axis without o
 
 `Brush` lets the reader draw over the chart, across `X`, `Y` or `XY`. The selection comes in values of your data:
 
-```razor
+```razor plot="PlotBrush"
 <KlyPlot Definition="_chart" @bind-Brush="_brush" />
 <p>@_sales.Count(s => _brush?.X is not { } range || range.Contains(s.Day)) sales</p>
 
@@ -436,7 +436,7 @@ A chart can have both options: a drag then selects, and Shift with a drag, or tw
 
 The selection of a small chart is the viewport of a large one:
 
-```razor
+```razor plot="PlotOverview"
 <KlyPlot Definition="_detail" Viewport="_view" ViewportChanged="v => _view = v" AriaLabel="Price" />
 <KlyPlot Definition="_overview" Height="90" AriaLabel="Period shown"
          Brush="@(_view is null ? null : new() { X = _view.X })"

@@ -106,7 +106,7 @@ Marks =
 
 ## Next steps
 
-- [Chart examples](examples.md): 68 charts to start from, with their code.
+- [Chart examples](examples.md): 73 charts to start from, with their code.
 - [Guides](guides.md): a recipe for each kind of chart.
 - [Options of the marks](mark-options.md) and [options of the chart](chart-options.md): each option drawn beside its other values.
 - [Concepts](concepts.md): how a definition becomes a drawing.

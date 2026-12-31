@@ -88,6 +88,22 @@ For values that a linear axis would crush, and for names that do not fit.
 See the scales on https://charts.klyroo.xyz/examples/#scales-and-labels
 ```
 
+## Panels
+
+For several series that would cross each other in one plot.
+
+```text charts="panels"
+See the panels on https://charts.klyroo.xyz/examples/#panels
+```
+
+## Zoom and selection
+
+For a long series, and for readers who pick a part of the data.
+
+```text charts="interaction"
+See zoom and selection on https://charts.klyroo.xyz/examples/#zoom-and-selection
+```
+
 ## Annotations
 
 To say what the reader should notice.

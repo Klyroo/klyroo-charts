@@ -298,6 +298,7 @@ Draws a ChartDefinition as SVG, in every render mode: marks, axes, legend, toolt
 | `Animate` | `bool` | `false` | Draws the marks in when the chart appears ( false by default). A reader who asks their system for less motion sees the chart at once. |
 | `AriaDescription` | `string` |  | A longer description for a screen reader, in place of the generated one. |
 | `AriaLabel` | `string` |  | The accessible name of the chart, and the caption of its table. Without it, the generated description is the name. |
+| `Brush` (`@bind-Brush`) | `ChartBrush` |  | What is selected, or null. Bind it ( @bind-Brush ) to use what the reader selects with Brush . |
 | `Class` | `string` |  | Classes added to the root element, merged last so they win over the theme. |
 | `Culture` | `CultureInfo` |  | The culture of the numbers and the dates. Defaults to the one of the locale in effect. |
 | `Definition` (required) | `ChartDefinition` |  | The chart. Keep it in a field and replace it when the data changes: the same instance is not laid out again when the page renders for another reason. |
@@ -306,7 +307,9 @@ Draws a ChartDefinition as SVG, in every render mode: marks, axes, legend, toolt
 | `Responsive` | `bool` | `true` | Lays the chart out again for the width it is given, so that texts and lines keep their size ( true by default). It needs an interactive render mode. |
 | `Table` | `KlyChartTable` | `KlyChartTable.Hidden` | Where the table with the data goes. It is always rendered; by default only a screen reader finds it. Values: `Hidden`, `Visible`, `Toggle`. |
 | `Ui` | `KlyPlotUi` |  | Per-instance classes of the slots, see KlyPlotUi . |
+| `Viewport` (`@bind-Viewport`) | `ChartViewport` |  | The part of the chart to show, or null for all of it. Bind it ( @bind-Viewport ) to follow what the reader does with Zoom , or set it alone to choose where the chart opens. |
 | `Width` | `int` | `640` | The width the server draws for, in pixels, before the browser reports the real one. Without scripts the drawing keeps it, and shrinks in a narrower place. |
+| `ZoomControls` | `bool` | `true` | Shows the buttons that zoom, move and reset, for a chart with Zoom ( true by default). Without them, a reader who cannot drag, pinch or type has no way to zoom: leave them out only when the page has its own. |
 
 #### Events
 
@@ -332,6 +335,7 @@ Draws a ChartDefinition as SVG, in every render mode: marks, axes, legend, toolt
 | `Crosshair` | Classes merged into the crosshair slot. |
 | `Halo` | Classes merged into the halo slot. |
 | `Marker` | Classes merged into the marker slot. |
+| `Selection` | Classes merged into the selection slot. |
 | `Empty` | Classes merged into the empty slot. |
 | `Tooltip` | Classes merged into the tooltip slot. |
 | `TooltipTitle` | Classes merged into the tooltipTitle slot. |
@@ -339,6 +343,9 @@ Draws a ChartDefinition as SVG, in every render mode: marks, axes, legend, toolt
 | `TooltipIndicator` | Classes merged into the tooltipIndicator slot. |
 | `TooltipLabel` | Classes merged into the tooltipLabel slot. |
 | `TooltipValue` | Classes merged into the tooltipValue slot. |
+| `Controls` | Classes merged into the controls slot. |
+| `Control` | Classes merged into the control slot. |
+| `ControlIcon` | Classes merged into the controlIcon slot. |
 | `Legend` | Classes merged into the legend slot. |
 | `LegendItem` | Classes merged into the legendItem slot. |
 | `LegendButton` | Classes merged into the legendButton slot. |

@@ -82,7 +82,7 @@ The documentation follows the [Diátaxis](https://diataxis.fr/) structure.
 
 | Page | What it is for |
 | :--- | :--- |
-| [Chart examples](examples.md) | The 68 charts above, with their code |
+| [Chart examples](examples.md) | The 73 charts above, with their code |
 | [Options of the marks](mark-options.md) | Every option of a line, a bar, a dot, a pie… drawn with its values |
 | [Options of the chart](chart-options.md) | Scales, axes, colors, component, transforms and files, drawn the same way |
 | [Getting started](getting-started.md) | Tutorial: a first chart, headless and then in Blazor |
