@@ -96,7 +96,7 @@ Point at a month, or press Tab and then the arrow keys. Click a name in the lege
 
 A target is one more mark. The axis makes room for it, and the description names it:
 
-```csharp
+```csharp plot="PlotBarStacked"
 Marks =
 [
     Mark.BarY(Sales, s => s.Month, s => s.Revenue) with { ColorBy = s => s.Region },
@@ -106,5 +106,7 @@ Marks =
 
 ## Next steps
 
+- [Chart examples](examples.md): 68 charts to start from, with their code.
 - [Guides](guides.md): a recipe for each kind of chart.
+- [Options of the marks](mark-options.md) and [options of the chart](chart-options.md): each option drawn beside its other values.
 - [Concepts](concepts.md): how a definition becomes a drawing.

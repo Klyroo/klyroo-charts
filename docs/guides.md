@@ -2,13 +2,15 @@
 
 Each recipe is a `ChartDefinition`. Show it with `<KlyPlot Definition="chart" />` in Blazor, with [`KlyPlot` of Klyroo.Charts.Maui](../src/Klyroo.Charts.Maui/README.md) in a native app, or with `ChartSvg.Write` in a file. The options of a mark are set with `with { … }`.
 
+Under each chart, a link leads to its whole code, and [options of the marks](mark-options.md) and [options of the chart](chart-options.md) draw every option beside its other values.
+
 ## Lines, areas and time
 
 ### Plot values over time
 
 A date gives a time axis: a missing day leaves a gap of its size, and the ticks fall on whole days, weeks or months.
 
-```csharp
+```csharp plot="OptionScaleTime"
 var chart = new ChartDefinition
 {
     Marks = [Mark.LineY(prices, p => p.Day, p => p.Close) with { ColorBy = p => p.Symbol, Curve = ChartCurve.Monotone }],
@@ -22,7 +24,7 @@ A null or a `NaN` breaks the line. Rows are joined in the order of the axis; set
 
 `From` gives an area a lower side, so it is a band and not a stack:
 
-```csharp
+```csharp plot="PlotAreaRange"
 var chart = new ChartDefinition
 {
     Marks =
@@ -35,13 +37,13 @@ var chart = new ChartDefinition
 
 ### Smooth a noisy series
 
-```csharp
+```csharp plot="PlotLineMoving"
 var mean = ChartTransform.MovingAverage(prices, p => p.Close, 14);
 var chart = new ChartDefinition
 {
     Marks =
     [
-        Mark.LineY(prices, p => p.Day, p => p.Close) with { Label = "Price", Width = 1 },
+        Mark.LineY(prices, p => p.Day, p => p.Close) with { Label = "Price", Width = 1, Color = ChartColor.Muted },
         Mark.LineY(mean, m => m.Row.Day, m => m.Mean) with { Label = "14-day mean" },
     ],
 };
@@ -53,7 +55,7 @@ var chart = new ChartDefinition
 
 Bars with a `ColorBy` stack. `Arrange` changes that: `ChartArrange.Group` puts them side by side, `Normalize` makes every bar 100 %, `Center` spreads areas around a middle line, and `Overlap` draws them over one another.
 
-```csharp
+```csharp plot="OptionBarArrange"
 var chart = new ChartDefinition
 {
     Marks = [Mark.BarY(sales, s => s.Month, s => s.Revenue) with { ColorBy = s => s.Region, Arrange = ChartArrange.Normalize }],
@@ -64,13 +66,13 @@ var chart = new ChartDefinition
 
 `BarX` takes the value first, then the category. Long names fit beside the bars:
 
-```csharp
+```csharp plot="PlotBarHorizontal"
 var chart = new ChartDefinition { Marks = [Mark.BarX(teams, t => t.Spend, t => t.Name)] };
 ```
 
 ### Show a donut with its total
 
-```csharp
+```csharp plot="PlotDonut"
 var chart = new ChartDefinition
 {
     Marks = [Mark.Pie(browsers, b => b.Name, b => b.Visits) with { InnerRadius = 0.6, Center = "12.4K", CenterLabel = "visits" }],
@@ -79,7 +81,7 @@ var chart = new ChartDefinition
 
 ### Explain a change with a waterfall
 
-```csharp
+```csharp plot="PlotBarWaterfall"
 var steps = ChartTransform.Waterfall(changes, c => c.Name, c => c.Amount, "Total");
 var chart = new ChartDefinition
 {
@@ -91,7 +93,7 @@ var chart = new ChartDefinition
 
 `Mark.Treemap` draws a tile per row. With `ColorBy`, the tiles of a group stay together.
 
-```csharp
+```csharp plot="PlotTreemap"
 var chart = new ChartDefinition { Marks = [Mark.Treemap(files, f => f.Name, f => f.Bytes) with { ColorBy = f => f.Folder }] };
 ```
 
@@ -99,7 +101,7 @@ var chart = new ChartDefinition { Marks = [Mark.Treemap(files, f => f.Name, f =>
 
 ### Show the relation between two measures
 
-```csharp
+```csharp plot="PlotRegression"
 var fit = ChartTransform.LinearRegression(products, p => p.Price, p => p.Sold);
 var chart = new ChartDefinition
 {
@@ -117,14 +119,14 @@ var chart = new ChartDefinition
 
 A histogram is a transform and a mark:
 
-```csharp
+```csharp plot="PlotHistogram"
 var bins = ChartTransform.Bin(requests, r => r.Milliseconds);
 var chart = new ChartDefinition { Marks = [Mark.RectY(bins, b => b.From, b => b.To, b => b.Count)] };
 ```
 
 `Mark.BoxY` compares the spread of several categories. Give it every value; it finds the quartiles:
 
-```csharp
+```csharp plot="PlotBox"
 var chart = new ChartDefinition { Marks = [Mark.BoxY(requests, r => r.Service, r => r.Milliseconds)] };
 ```
 
@@ -132,7 +134,7 @@ var chart = new ChartDefinition { Marks = [Mark.BoxY(requests, r => r.Service, r
 
 `Mark.Cell` draws a heatmap. A number as color gives a scale of colors with its own legend; `Middle` makes it diverge:
 
-```csharp
+```csharp plot="PlotHeatmapDiverging"
 var chart = new ChartDefinition
 {
     Marks = [Mark.Cell(visits, v => v.Hour, v => v.Day, v => v.Change) with { ShowValue = true }],
@@ -142,13 +144,13 @@ var chart = new ChartDefinition
 
 ### Compare profiles
 
-```csharp
+```csharp plot="PlotRadar"
 var chart = new ChartDefinition { Marks = [Mark.Radar(scores, s => s.Skill, s => s.Score) with { ColorBy = s => s.Player }] };
 ```
 
 ### Follow a flow
 
-```csharp
+```csharp plot="PlotSankey"
 var chart = new ChartDefinition { Marks = [Mark.Sankey(flows, f => f.Source, f => f.Target, f => f.Amount)] };
 ```
 
@@ -158,7 +160,7 @@ Flows that go round in a circle throw an `InvalidOperationException`: they have 
 
 ### Mark a target, a range or a date
 
-```csharp
+```csharp plot="PlotTarget"
 var chart = new ChartDefinition
 {
     Marks =
@@ -176,14 +178,14 @@ The order is the paint order: the band is behind the line, and the target over i
 
 `Mark.Custom` gives you the place of the chart and its scales, and takes lines, rectangles, paths and texts that every renderer draws. The `ChartFrame` it receives has the sides of the plot, `X` and `Y` to place a value (null when the axis has no place for it) and the width of a band. Name the values it needs in `XValues` and `YValues` so that the axes make room for them:
 
-```csharp
+```csharp plot="PlotNote"
 var note = Mark.Custom(frame =>
 [
     new ChartTextNode("Release", frame.X(3) ?? frame.Left, frame.Top + 10) { Strong = true, Color = ChartColor.Text },
 ]) with { XValues = [3] };
 ```
 
-Return a `ChartLineNode`, a `ChartRectNode`, a `ChartTextNode` (a `ChartAnchor` says which end of the text is at the position) or a `ChartPathNode`. The last one takes a `ChartPath`, an outline you write with `MoveTo`, `LineTo`, `CurveTo`, `Arc` and `Close`. All but the text are painted by a `ChartStyle`: fill, stroke, dash and texture.
+Return a `ChartLineNode`, a `ChartRectNode`, a `ChartTextNode` (a `ChartAnchor` says which end of the text is at the position) or a `ChartPathNode`. The last one takes a `ChartPath`, an outline you write with `MoveTo`, `LineTo`, `CurveTo`, `Arc` and `Close`. All but the text are painted by a `ChartStyle`: fill, gradient, stroke, dash and texture.
 
 ## Axes and colors
 
@@ -191,7 +193,7 @@ Return a `ChartLineNode`, a `ChartRectNode`, a `ChartTextNode` (a `ChartAnchor` 
 
 `X` and `Y` take a `ChartAxis`. `Scale` is worked out from the data unless you set it: `Log`, `Sqrt` and `Symlog` spread small values out.
 
-```csharp
+```csharp plot="PlotLog"
 var chart = new ChartDefinition
 {
     Marks = [Mark.LineY(cases, c => c.Day, c => c.Count)],
@@ -205,7 +207,7 @@ var chart = new ChartDefinition
 
 `Format` is a .NET format string, in the culture of the page. `Formatter` is a function, for units:
 
-```csharp
+```csharp plot="OptionFormatter"
 Y = new() { Formatter = (value, culture) => value.ToText("0.#", culture) + " km/h" }
 ```
 
@@ -215,7 +217,7 @@ It writes the ticks, the tooltip, the table and the description, so they never d
 
 A color is a token of the theme or a hex value. A token follows the dark mode; a hex value does not.
 
-```csharp
+```csharp plot="OptionPalette"
 Color = new() { Domain = ["Europe", "Asia"], Palette = ["chart-2", "warning"] }
 ```
 
@@ -225,7 +227,7 @@ Color = new() { Domain = ["Europe", "Asia"], Palette = ["chart-2", "warning"] }
 
 Every part of `KlyPlot` is a slot. Change it for the app in `AddKlyrooCharts`, whose `KlyrooChartsOptions` hold the classes in `Plot`, or for one chart with `Ui`, a `KlyPlotUi` with a property per slot:
 
-```csharp
+```csharp plot="OptionUi"
 builder.Services.AddKlyrooCharts(options => options.Plot.Slot("legend", "justify-start"));
 ```
 
@@ -256,6 +258,10 @@ In a chart with several series, the keyboard picks a whole column: `Point` is th
 
 `Focus = ChartFocus.X` gathers every value at one position in a tooltip, and `ChartFocus.Nearest` finds one item. `ChartFocus.None` removes the tooltip and the arrow keys: the description and the table stay.
 
+```csharp plot="OptionFocus"
+var chart = new ChartDefinition { Marks = [Mark.Dot(points, p => p.X, p => p.Y)], Focus = ChartFocus.Nearest };
+```
+
 ### Update the data
 
 Give `KlyPlot` another definition. It is immutable, so `with` keeps the rest:
@@ -268,7 +274,7 @@ _chart = _chart with { Marks = [Mark.LineY(newRows, r => r.Day, r => r.Close)] }
 
 An SVG has one element per bar or dot, and the page has a table with every row. Past a few thousand values, reduce the data first. `Downsample` keeps the shape of a line, its ends and its peaks:
 
-```csharp
+```csharp plot="PlotTime"
 var drawn = ChartTransform.Downsample(readings, r => r.Time, r => r.Value, 800);
 var chart = new ChartDefinition { Marks = [Mark.LineY(drawn, r => r.Time, r => r.Value)] };
 ```
@@ -279,7 +285,7 @@ For dots, use `ChartTransform.Bin` or a heatmap: thousands of dots over one anot
 
 `ChartSvg.Write` makes a file with its colors in it, with no component and no browser:
 
-```csharp
+```csharp plot="OptionSvgTheme"
 var theme = ChartSvgTheme.Light.With("chart-1", "#0f766e");
 var svg = ChartSvg.Write(chart.Render(800, 400), theme, "Revenue by region");
 ```
