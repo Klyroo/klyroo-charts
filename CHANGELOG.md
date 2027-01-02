@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0-preview.1]
+
 ### Breaking
 
 - Chart presets and `KlyChartTable` move from UI to Charts. Presets compile to plot marks and use the same keyboard handling and data table as `KlyPlot`. A funnel uses horizontal bars. Use `TimeGap` on line and area marks to break a series across missing intervals.
